@@ -72,6 +72,27 @@ const materials = {
   window: material(0xf0c86c, { emissive: 0xffc778, emissiveIntensity: .32, roughness: .3 }),
 };
 
+let ultraNormalMaps=null,shipQuality='medium';
+function normalFromMap(map,strength){
+  const {data,width,height}=map.image,bytes=new Uint8Array(width*height*4);
+  const heightAt=(x,y)=>data[(((y+height)%height)*width+(x+width)%width)*4]/255;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const dx=(heightAt(x-1,y)-heightAt(x+1,y))*strength,dy=(heightAt(x,y-1)-heightAt(x,y+1))*strength;
+    const k=1/Math.hypot(dx,dy,1),p=(y*width+x)*4;
+    bytes[p]=Math.round(127.5*(1+dx*k));bytes[p+1]=Math.round(127.5*(1+dy*k));bytes[p+2]=Math.round(127.5*(1+k));bytes[p+3]=255;
+  }
+  const t=new T.DataTexture(bytes,width,height,T.RGBAFormat,T.UnsignedByteType);
+  t.wrapS=map.wrapS;t.wrapT=map.wrapT;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=T.NoColorSpace;t.needsUpdate=true;return t;
+}
+export function setShipQuality(level){
+  const ultra=level==='ultra';
+  if((shipQuality==='ultra')===ultra){shipQuality=level;return;}
+  shipQuality=level;
+  if(ultra&&!ultraNormalMaps)ultraNormalMaps={wood:normalFromMap(timberMap,1.6),cloth:normalFromMap(clothMap,.85)};
+  for(const [mat,kind] of [[materials.hull,'wood'],[materials.deck,'wood'],[materials.cream,'cloth'],[materials.enemySail,'cloth']]){
+    mat.normalMap=ultra?ultraNormalMaps[kind]:null;mat.normalScale.set(.65,.65);mat.needsUpdate=true;
+  }
+}
 function mesh(parent, geometry, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
   const o = new T.Mesh(geometry, mat);
   o.position.set(x, y, z);

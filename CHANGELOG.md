@@ -1,4 +1,10 @@
-# Lịch sử Hải Trình
+# Changelog — Hải Trình
+
+## Alpha 0.5.1 — Ultra
+
+- Mức đồ họa Ultra tùy chọn; nâng chất lượng mặt biển, mây, địa hình, vật liệu tàu và bóng đổ trên engine cũ.
+- Tài nguyên Ultra được tạo khi bật, không thêm CDN hoặc engine. Giữ nguyên gameplay 0.5.0.
+
 
 ## 0.5.0 — 2026-12-25
 

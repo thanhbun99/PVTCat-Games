@@ -6,7 +6,7 @@ const SHOT_SPEED = 26;
 const SHOT_RANGE = 52;
 const SHIP_RADIUS = 1.9;
 const SHOT_RADIUS = 0.13;
-const PARTICLE_LIMIT = { low: 96, medium: 240, high: MAX_PARTICLES };
+const PARTICLE_LIMIT = { low: 96, medium: 240, high: MAX_PARTICLES, ultra: MAX_PARTICLES };
 
 /** Return the first contact along a segment and an XZ circle, or Infinity. */
 function circleContact(x, z, dx, dz, target, radius) {

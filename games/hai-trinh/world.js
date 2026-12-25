@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, coastlineRadius } from './config.js?v=0.5.0';
+import { ISLANDS, coastlineRadius } from './config.js?v=0.5.1';
 
 // Every island uses the same coastline as the water shader and navigation code.
 // Small props are collected into instanced batches, instead of hundreds of draws.
@@ -55,9 +55,9 @@ function surface(island, x, z) {
   return .11+rise*hill+form*rise*q*2.1;
 }
 
-function terrain(island) {
-  const segments=72;
-  const rings=[1.035,1,.965,.925,.875,.80,.71,.60,.48,.35,.21,.10];
+function terrain(island, ultra=false) {
+  const segments=ultra?144:72;
+  const rings=ultra?[1.035,1,.982,.965,.945,.925,.900,.875,.84,.80,.755,.71,.655,.60,.54,.48,.415,.35,.28,.21,.155,.10,.05]:[1.035,1,.965,.925,.875,.80,.71,.60,.48,.35,.21,.10];
   const positions=[],colors=[],indices=[],uv=[];
   const shore=new T.Color(0xe3c99b),wetSand=new T.Color(0xb9ac85);
   const grass=new T.Color([0x78944e,0x617c44,0x77985a,0x8c9c56,0x527b50,0x91a363,0x658153,0x6f934d][island.seed]),hill=new T.Color(0x526d42);
@@ -69,7 +69,7 @@ function terrain(island) {
       const y = ring === 0 ? -.38 : ring === 1 ? .06 : surface(island, x, z);
       positions.push(x,y,z);uv.push(x*.30,z*.30);
       const patch=.5+.5*Math.sin(x*.72+Math.cos(z*.54+island.seed)*1.7);
-      const c=ring===0?wetSand.clone():ring<3?shore.clone():shore.clone().lerp(grass.clone().lerp(hill,patch*.33),T.MathUtils.smoothstep(1-rings[ring],.055,.23));
+      const c=ring===0?wetSand.clone():rings[ring]>=.965?shore.clone():shore.clone().lerp(grass.clone().lerp(hill,patch*.33),T.MathUtils.smoothstep(1-rings[ring],.055,.23));
       c.multiplyScalar(.94+.10*patch+.045*Math.sin(i*1.93+island.seed*7+ring));
       colors.push(c.r, c.g, c.b);
     }
@@ -284,6 +284,7 @@ export function createWorld(scene) {
   const obstacles = [], rotors = [];
   const detailSource=new T.Group(),details=new T.Group();root.add(details);
   let falls = null;
+  const terrainMeshes=[];let ultraDetails=null,ultraTerrain=null;
   const terrainMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,map:terrainTexture(),flatShading:false});
 
   for (const island of ISLANDS) {
@@ -293,7 +294,7 @@ export function createWorld(scene) {
     terrainMesh.position.set(island.x, 0, island.z);
     terrainMesh.receiveShadow = true;
     terrainMesh.castShadow = true;
-    root.add(terrainMesh);
+    root.add(terrainMesh);terrainMeshes.push(terrainMesh);
 
     const settlement = [0, 3, 5].includes(island.seed);
     const treeCount = settlement ? 14 : 21;
@@ -385,6 +386,35 @@ export function createWorld(scene) {
   birds.frustumCulled = false;
   root.add(birds);
   let quality = 'medium';
+  function prepareUltra(){
+    if(ultraDetails)return;
+    ultraTerrain=ISLANDS.map(i=>terrain(i,true));
+    const source=new T.Group();ultraDetails=new T.Group();ultraDetails.name='Ultra coastal detail';root.add(ultraDetails);
+    const smoothRock=new T.IcosahedronGeometry(1,1),crown=new T.IcosahedronGeometry(1,2);
+    const stoneMat=material(0x74796d,{flatShading:false}),plantMat=material(0x557c45,{flatShading:false}),plantLight=material(0x749450,{flatShading:false});
+    for(const island of ISLANDS){
+      const random=seeded(island.seed+710),g=groupAt(source,island.x,0,island.z),settlement=[0,3,5].includes(island.seed);
+      for(let i=0;i<30;i++){
+        const a=random()*TAU,r=coastlineRadius(island,a)*(.39+random()*.44),x=Math.cos(a)*r,z=Math.sin(a)*r;
+        if(settlement&&z>-.2&&Math.abs(x)<island.r*.59)continue;
+        if(island.seed===1&&Math.hypot(x,z)<3.2)continue;
+        const y=surface(island,x,z),scale=.22+random()*.40;
+        put(g,crown,i%3?plantMat:plantLight,x,y+scale*.72,z,scale,scale*.88,scale*.86,random()*TAU);
+        if(i%3===0)put(g,smoothRock,stoneMat,x+.3,y+.1,z-.3,.35+random()*.35,.27+random()*.35,.33,random()*TAU);
+      }
+      for(let i=0;i<24;i++){
+        const a=random()*TAU,r=coastlineRadius(island,a)*(.76+random()*.18),x=Math.cos(a)*r,z=Math.sin(a)*r;
+        if(settlement&&z>0&&Math.abs(x)<island.r*.6)continue;
+        const y=surface(island,x,z);
+        for(let j=0;j<3;j++)put(g,cone,j%2?plantMat:plantLight,x+(j-1)*.075,y+.11,z,.035,.20+random()*.18,.035,random()*TAU,(j-1)*.24);
+      }
+    }
+    batchStatic(source,ultraDetails);
+    // Small plants do not need individual shadow draws in the extra layer.
+    ultraDetails.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+  }
+  const normalTerrain=terrainMeshes.map(m=>m.geometry);
+
 
   return {
     obstacles,
@@ -404,6 +434,9 @@ export function createWorld(scene) {
     },
     setQuality(level) {
       quality = level;
+      if(level==='ultra')prepareUltra();
+      if(ultraDetails)ultraDetails.visible=level==='ultra';
+      terrainMeshes.forEach((m,i)=>{m.geometry=level==='ultra'?ultraTerrain[i]:normalTerrain[i];});
       birds.visible = level !== 'low';
       details.visible=level!=='low';distant.visible=level!=='low';
       if (falls) { falls.sheet.visible = true; falls.pool.visible = level !== 'low'; }

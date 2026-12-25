@@ -1,4 +1,4 @@
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 export const WORLD_LIMIT = 62;
 export const PLAYER_RADIUS = 2.2;
 export const ISLANDS = [

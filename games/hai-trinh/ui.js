@@ -1,10 +1,10 @@
-import { VERSION, WEATHER_LABELS } from './config.js?v=0.5.0';
+import { VERSION, WEATHER_LABELS } from './config.js?v=0.5.1';
 
 const anchor = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="4" r="2.2"/><path d="M12 6.5V21M7 10h10M3 14c0 4 4 7 9 7s9-3 9-7M3 14l-2 2m2-2 3 2m15-2 2 2m-2-2-3 2"/></svg>';
 const settings = prefix => `
   <div class="settings-grid">
     <label for="${prefix}-quality">Chất lượng đồ họa<select id="${prefix}-quality" data-setting="quality">
-      <option value="low">Thấp</option><option value="medium" selected>Cân bằng</option><option value="high">Cao</option>
+      <option value="low">Thấp</option><option value="medium" selected>Cân bằng</option><option value="high">Cao</option><option value="ultra">Ultra — Siêu cao</option>
     </select></label>
     <label for="${prefix}-weather">Khung cảnh<select id="${prefix}-weather" data-setting="weather">
       ${Object.entries(WEATHER_LABELS).map(([v, label]) => `<option value="${v}" ${v === 'day' ? 'selected' : ''}>${label}</option>`).join('')}

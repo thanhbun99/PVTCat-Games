@@ -1,21 +1,21 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.0';
-import { createUI } from './ui.js?v=0.5.0';
-import { createWorld } from './world.js?v=0.5.0';
-import { createShip, animateShip } from './ships.js?v=0.5.0';
-import { createOcean } from './ocean.js?v=0.5.0';
-import { createWeather } from './weather.js?v=0.5.0';
-import { createCombat } from './combat.js?v=0.5.0';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.1';
+import { createUI } from './ui.js?v=0.5.1';
+import { createWorld } from './world.js?v=0.5.1';
+import { createShip, animateShip, setShipQuality } from './ships.js?v=0.5.1';
+import { createOcean } from './ocean.js?v=0.5.1';
+import { createWeather } from './weather.js?v=0.5.1';
+import { createCombat } from './combat.js?v=0.5.1';
 import { createControls } from './controls.js';
 import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js?v=0.5.0';
+import { createMinimap } from './minimap.js?v=0.5.1';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { /* Private browsing may disable storage. */ }
   return {
-    quality: ['low', 'medium', 'high'].includes(saved.quality) ? saved.quality : 'medium',
+    quality: ['low', 'medium', 'high', 'ultra'].includes(saved.quality) ? saved.quality : 'medium',
     weather: Object.hasOwn(WEATHER_LABELS, saved.weather) ? saved.weather : 'day',
     sound: saved.sound === true,
   };
@@ -106,12 +106,18 @@ export async function bootGame() {
   });
 
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* Settings still work in memory. */ } }
+  function applyPixelRatio() {
+    const level=settings.quality;
+    const cap=level==='ultra'?Math.min(2,Math.sqrt(6500000/Math.max(1,innerWidth*innerHeight))):level==='high'?1.8:level==='medium'?1.25:1;
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,cap));
+  }
   function applyQuality() {
     const level = settings.quality;
-    const high = level === 'high';
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, high ? 1.8 : level === 'medium' ? 1.25 : 1));
+    const ultra = level === 'ultra', high = level === 'high';
+    // Ultra uses native pixel density up to 2x; cap total pixels for large displays.
+    applyPixelRatio();
     const enabled = level !== 'low';
-    const shadowSize = high ? 2048 : 1024;
+    const shadowSize = Math.min(renderer.capabilities.maxTextureSize, ultra ? 4096 : high ? 2048 : 1024);
     renderer.shadowMap.enabled = enabled;
     if (sun.shadow.mapSize.x !== shadowSize && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -119,7 +125,7 @@ export async function bootGame() {
     scene.traverse(object => {
       if (object.material) for (const material of Array.isArray(object.material) ? object.material : [object.material]) material.needsUpdate = true;
     });
-    world.setQuality(level); ocean.setQuality(level); weather.setQuality(level); combat.setQuality(level);
+    world.setQuality(level); ocean.setQuality(level); weather.setQuality(level); combat.setQuality(level); setShipQuality(level);
     renderer.setSize(innerWidth, innerHeight);
   }
   function applyWeather() { weather.setPreset(settings.weather); ocean.setWeather(settings.weather); }
@@ -304,7 +310,7 @@ export async function bootGame() {
   }
   function resize() {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight); positionCamera(true);
+    applyPixelRatio(); renderer.setSize(innerWidth, innerHeight); positionCamera(true);
   }
   addEventListener('resize', resize);
   renderer.domElement.addEventListener('webglcontextlost', event => {
