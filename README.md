@@ -1,5 +1,12 @@
 # PVTCat Games
 
+## Phòng thử đồ họa 0.6.0
+
+- [Mở cảnh thử WebGPU / TSL](https://thanhbun99.github.io/PVTCat-Games/labs/cinematic-ocean/): Three.js r188, WaterMesh phản chiếu phẳng, SkyMesh khí quyển và mây, vật liệu PBR, góc nhìn tự do và đo FPS 10 giây.
+- Cảnh thử độc lập, không sửa gameplay hay thư viện Three.js của Hải Trình 0.5.0. Chọn WebGL2 để đối chiếu cùng cảnh. Chưa xác nhận shader, GPU hoặc FPS thực tế trên máy người dùng.
+- Mô hình tàu là bản snapshot tạm từ mã hiện tại, cảnh vật tạo bằng mã; không tải asset bên ngoài. Chưa có mô phỏng sóng hình học hoặc đồ họa photorealistic hoàn chỉnh. Không cần build hoặc backend.
+- Three.js r188 và các addon được tải từ CDN, giấy phép MIT: https://github.com/mrdoob/three.js/blob/r188/LICENSE .
+
 ## Hải Trình — Alpha 0.5.0
 
 Game hải trình 3D bằng tiếng Việt: lái tàu qua quần đảo, thu thập 8 kho báu và chiến đấu với 4 tàu hải tặc. Chế độ **Khám phá** cho phép đi dạo và thu thập kho báu mà không có tàu địch.
