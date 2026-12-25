@@ -1,5 +1,10 @@
 # PVTCat Games
 
+## So sánh engine 1.0
+
+- [Mở PlayCanvas / Three.js](https://thanhbun99.github.io/PVTCat-Games/labs/engine-benchmark/). Cảnh GLB chung, độ phân giải cố định, đo mở cảnh/FPS/P95 và lưu kết quả đối chiếu trong trình duyệt. Giữ nguyên Hải Trình và các cảnh WebGPU cũ.
+
+
 ## Phòng thử đồ họa 0.8.1 — Khởi động nhanh
 
 - Mặc định dùng vật liệu tại chỗ, không đợi 6 ảnh PBR qua mạng. Chọn ảnh chụp sau khi mở cảnh, đổi vật liệu tại chỗ không tải lại trang.
