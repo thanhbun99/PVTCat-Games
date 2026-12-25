@@ -1,5 +1,11 @@
 # PVTCat Games
 
+## Phòng thử đồ họa 0.7.0
+
+- [Biển Gió Nam 0.7.0](https://thanhbun99.github.io/PVTCat-Games/labs/cinematic-ocean-v2/): sóng Gerstner 4 thành phần trên GPU, thân tàu bám sóng xấp xỉ, bọt ven bờ và đỉnh sóng, phản chiếu phẳng, vật liệu PBR tạo bằng mã (màu, normal, roughness), địa hình và thực vật cải tiến.
+- 3 mức sóng, 3 mức đồ họa, đo 10 giây và so sánh WebGPU/WebGL2. 0.6.0 vẫn có đường dẫn riêng. Chưa tích hợp gameplay hoặc mô hình GLB thật, chưa kiểm thử shader/FPS trên GPU thực.
+- Không thêm thư viện hay tài nguyên ngoại vi ngoài Three.js r188; tất cả texture mới được tạo tại chỗ.
+
 ## Phòng thử đồ họa 0.6.0
 
 - [Mở cảnh thử WebGPU / TSL](https://thanhbun99.github.io/PVTCat-Games/labs/cinematic-ocean/): Three.js r188, WaterMesh phản chiếu phẳng, SkyMesh khí quyển và mây, vật liệu PBR, góc nhìn tự do và đo FPS 10 giây.
