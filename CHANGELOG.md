@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.5.2 — Sửa lỗi khởi động Ultra
+
+- Đổi tên biến GLSL `patch` (từ khóa dành riêng); tách phần shader Ultra bằng macro để không biên dịch khi dùng mức cũ.
+- Thử giảm chất lượng nếu shader Ultra lỗi; bổ sung nút mở mức Thấp và chi tiết lỗi kỹ thuật.
+- Không thay đổi gameplay.
+
 ## Alpha 0.5.1 — Ultra
 
 - Mức đồ họa Ultra tùy chọn; nâng chất lượng mặt biển, mây, địa hình, vật liệu tàu và bóng đổ trên engine cũ.

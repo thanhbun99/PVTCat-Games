@@ -39,7 +39,8 @@ const skyFragment = /* glsl */`
     vec3 color=mix(uHorizon,uTop,vertical);
     float alignment=max(dot(dir,normalize(uDirection)),0.0);
     color+=uSun*(pow(alignment,24.0)*.035+pow(alignment,900.0)*.48)*uSunStrength;
-    if(uUltra>.5 && dir.y>.025){
+    #ifdef PVTCAT_ULTRA
+    if(dir.y>.025){
       vec2 q=dir.xz/max(dir.y+.24,.25)*.24+vec2(uTime*.0012,-uTime*.0006);
       float n=texture2D(uCloudNoise,q).r*.54+texture2D(uCloudNoise,q*2.05+vec2(.14,.37)).r*.27+texture2D(uCloudNoise,q*4.13+vec2(.45,.17)).r*.13+texture2D(uCloudNoise,q*8.27).r*.06;
       float cover=smoothstep(uCloudCover-.08,uCloudCover+.12,n)*smoothstep(.025,.20,dir.y);
@@ -47,6 +48,7 @@ const skyFragment = /* glsl */`
       vec3 cloud=mix(uCloudColor*.58,uCloudColor*(.94+.10*pow(alignment,8.)),body);
       color=mix(color,cloud,cover*.88);
     }
+    #endif
     gl_FragColor=vec4(color,1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -182,7 +184,11 @@ export function createWeather(scene,{sun,hemisphere,renderer}) {
     setQuality(level) {
       quality=level;
       if(level==='ultra'&&!uniforms.uCloudNoise.value)uniforms.uCloudNoise.value=makeCloudNoise();
-      uniforms.uUltra.value=level==='ultra'?1:0;
+      const ultra=level==='ultra';
+      if(ultra!==Object.hasOwn(sky.material.defines,'PVTCAT_ULTRA')){
+        sky.material.defines=ultra?{PVTCAT_ULTRA:1}:{};sky.material.needsUpdate=true;
+      }
+      uniforms.uUltra.value=ultra?1:0;
       clouds.visible=quality!=='low'&&quality!=='ultra';
       rainCount=quality==='ultra'?1000:quality==='high'?800:quality==='low'?150:400;
       rainGeometry.setDrawRange(0,rainCount*2);
