@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, coastlineRadius } from './config.js?v=0.5.2';
+import { ISLANDS, coastlineRadius } from './config.js?v=0.5.3';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -119,7 +119,6 @@ const fragmentShader = /* glsl */`
   uniform sampler2D uShoreDistance;
   uniform float uShoreScale;
   uniform float uDetail;
-  uniform float uUltra;
   uniform sampler2D uWaterDetail;
   uniform vec3 uDeep;
   uniform vec3 uShallow;
@@ -158,40 +157,16 @@ const fragmentShader = /* glsl */`
       float fine=1.-smoothstep(.45,1.45,max(fwidth(a),fwidth(b)));
       ripple+=vec3(cos(a+.4*sin(r2)),0.,cos(b+.3*sin(r1)))*.043*fine*uDetail;
     }
-    #ifdef PVTCAT_ULTRA
-    {
-      // Independent, rotated noise layers avoid long straight repeating bands.
-      vec2 q=vec2(dot(p,vec2(.81,.59)),dot(p,vec2(-.59,.81)));
-      vec3 a=texture2D(uWaterDetail,q*.23+vec2(.012,-.018)*uTime).rgb;
-      vec3 b=texture2D(uWaterDetail,p*.37+vec2(-.021,.009)*uTime).rgb;
-      float farFade=1.-smoothstep(20.,100.,length(vWorld-cameraPosition));
-      float fineFade=1.-smoothstep(.10,.45,max(length(dFdx(q*.23)),length(dFdy(q*.23))));
-      ripple=mix(ripple,ripple*.63+vec3(a.g-.5,0.,b.r-.5)*.24+vec3(b.b-.5,0.,a.b-.5)*.10,farFade*fineFade);
-    }
-    #endif
     vec3 normal=normalize(vWaveNormal+ripple);
     vec3 viewDirection=normalize(cameraPosition-vWorld);
     float facing=max(dot(normal,viewDirection),0.);
     float fresnel=.025+.975*pow(1.-facing,5.);
-        #ifdef PVTCAT_ULTRA
-    water=mix(water,uSky,.045+fresnel*.47);
-    #else
     water=mix(water,uSky,.045+fresnel*.58);
-    #endif
     vec3 halfway=normalize(normalize(uLightDirection)+viewDirection);
     float ndh=max(dot(normal,halfway),0.);
     // Restrict broad reflection, sharpen directional highlights.
     float sparkle=pow(ndh,260.)*smoothstep(.30,.73,detail.g);
     water+=uSun*(pow(ndh,44.)*.048+sparkle*.92);
-    #ifdef PVTCAT_ULTRA
-    {
-      float micro=noise(p*2.7+vec2(uTime*.09,-uTime*.05));
-      float sheen=pow(ndh,72.)*smoothstep(.47,.80,micro);
-      water+=uSun*sheen*.11;
-      // Subtle blue-green scattering, strongest at grazing angles on wave crests.
-      water+=uShallow*pow(1.-facing,2.)*max(vWorld.y,0.)*.09;
-    }
-    #endif
     float crest=smoothstep(.78,.97,.5+.5*sin(r1+.55*sin(r2)+n*3.));
     water+=uSky*crest*smoothstep(.46,.79,detail.b)*.075*uDetail;
     float ridge=pow(.5+.5*sin(r1+.35*sin(r2)+slowNoise*3.),12.);
@@ -205,18 +180,6 @@ const fragmentShader = /* glsl */`
     breaker*=smoothstep(.40,.74,n)*.65;
     float bubbles=1.-smoothstep(.08,.27,abs(shore-1.85-.24*sin(uTime*.74+slowNoise*5.)));
     bubbles*=smoothstep(.56,.82,n)*.23;
-    #ifdef PVTCAT_ULTRA
-    {
-      vec2 q=p*.16+vec2(uTime*.018,-uTime*.014);
-      float foamPatch=texture2D(uWaterDetail,q).r*.68+texture2D(uWaterDetail,q*2.17+vec2(.31,.77)).g*.32;
-      foam*=.45+.55*smoothstep(.30,.66,foamPatch);
-      breaker*=smoothstep(.29,.69,foamPatch);
-      bubbles*=smoothstep(.42,.76,foamPatch);
-      float whitecap=smoothstep(.72,.93,vWorld.y/max(uSwell,.001))*smoothstep(.60,.83,foamPatch);
-      whitecap*=1.-smoothstep(25.,85.,length(vWorld-cameraPosition));
-      bubbles+=whitecap*.18;
-    }
-    #endif
     water=mix(water,mix(uSky,vec3(.84,.94,.87),.78),clamp(foam*.99+breaker+bubbles,0.,.93));
 
     // Match the distant sea to the atmospheric horizon without an extra pass.
@@ -272,7 +235,6 @@ export function createOcean(scene) {
     uShoreDistance: {value:createShoreDistanceTexture()},
     uShoreScale: {value:1/(SHORE_EXTENT*2)},
     uDetail:{value:.65},
-    uUltra:{value:0},
     uWaterDetail:{value:waterDetailTexture()},
     uDeep: {value:new T.Color(day.deep)},
     uShallow: {value:new T.Color(day.shallow)},
@@ -281,15 +243,7 @@ export function createOcean(scene) {
     uLightDirection: {value:new T.Vector3(...day.light).normalize()}
   };
   function surfaceGeometry(segments) {
-    const geo=new T.PlaneGeometry(460,460,segments,segments).rotateX(-Math.PI/2);
-    if(segments>=256){
-      // Concentrate vertices within and around the actual play area, not at the horizon.
-      const p=geo.attributes.position;
-      const stretch=x=>{const a=Math.abs(x)/230;return Math.sign(x)*(a<=.68?a/.68*82:82+148*Math.pow((a-.68)/.32,1.8));};
-      for(let i=0;i<p.count;i++)p.setXYZ(i,stretch(p.getX(i)),0,stretch(p.getZ(i)));
-      p.needsUpdate=true;geo.computeBoundingSphere();
-    }
-    return geo;
+    return new T.PlaneGeometry(460,460,segments,segments).rotateX(-Math.PI/2);
   }
   const surface = new T.Mesh(surfaceGeometry(128), new T.ShaderMaterial({
     uniforms, vertexShader, fragmentShader
@@ -341,12 +295,7 @@ export function createOcean(scene) {
     setQuality(level) {
       if (quality===level) return;
       quality=level;
-      const ultra=level==='ultra';
-      if(ultra!==Object.hasOwn(surface.material.defines,'PVTCAT_ULTRA')){
-        surface.material.defines=ultra?{PVTCAT_ULTRA:1}:{};surface.material.needsUpdate=true;
-      }
-      uniforms.uUltra.value=ultra?1:0;
-      uniforms.uDetail.value=level==='ultra'?1.25:level==='high'?1:level==='medium'?.65:0;
+      uniforms.uDetail.value=level==='ultra'?1.1:level==='high'?1:level==='medium'?.65:0;
       const previous=surface.geometry;
       surface.geometry=surfaceGeometry(level==='ultra'?256:level==='high'?192:level==='low'?64:128);
       previous.dispose();

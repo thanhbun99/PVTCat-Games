@@ -1,5 +1,12 @@
 # Changelog — Hải Trình
 
+## Alpha 0.5.3 — Khôi phục shader ổn định
+
+- Khôi phục nguyên văn shader mặt biển và bầu trời của 0.5.0, bỏ shader Ultra mới sau phản hồi không thể mở game.
+- Ultra vẫn có lưới 256², địa hình/chi tiết thực vật, normal map tàu và bóng đổ nâng cao; mở lại trang không tự bật Ultra, có thể chọn thủ công.
+- Kiểm tra dựng hình và thử mức Thấp khi lỗi, hiển thị thông báo kỹ thuật cụ thể ngay trên màn hình.
+- Chưa xác nhận bằng trình duyệt/GPU thực tế.
+
 ## Alpha 0.5.2 — Sửa lỗi khởi động Ultra
 
 - Đổi tên biến GLSL `patch` (từ khóa dành riêng); tách phần shader Ultra bằng macro để không biên dịch khi dùng mức cũ.

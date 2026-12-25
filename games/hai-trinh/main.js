@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.2';
-import { createUI } from './ui.js?v=0.5.2';
-import { createWorld } from './world.js?v=0.5.2';
-import { createShip, animateShip, setShipQuality } from './ships.js?v=0.5.2';
-import { createOcean } from './ocean.js?v=0.5.2';
-import { createWeather } from './weather.js?v=0.5.2';
-import { createCombat } from './combat.js?v=0.5.2';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.3';
+import { createUI } from './ui.js?v=0.5.3';
+import { createWorld } from './world.js?v=0.5.3';
+import { createShip, animateShip, setShipQuality } from './ships.js?v=0.5.3';
+import { createOcean } from './ocean.js?v=0.5.3';
+import { createWeather } from './weather.js?v=0.5.3';
+import { createCombat } from './combat.js?v=0.5.3';
 import { createControls } from './controls.js';
 import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js?v=0.5.2';
+import { createMinimap } from './minimap.js?v=0.5.3';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -27,6 +27,8 @@ export async function bootGame() {
   const ui = createUI(container);
   const settings = readSettings();
   if(new URLSearchParams(location.search).get('safe')==='1')settings.quality='low';
+  // Ultra is opt-in per session until the new mode is verified on real GPUs.
+  else if(settings.quality==='ultra')settings.quality='high';
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(43, innerWidth / innerHeight, .1, 420);
@@ -198,17 +200,16 @@ export async function bootGame() {
       settings[select.dataset.setting] = select.value;
       if(select.dataset.setting==='quality'){
         const requested=settings.quality;
-        try{
-          shaderFailure=false;shaderErrorText='';
-          applyQuality();renderer.compile(scene,camera);renderer.render(scene,camera);
-          if(shaderFailure)throw new Error(shaderErrorText||'Shader lỗi');
-        }catch(error){
+        try{tryQuality(requested);}
+        catch(error){
           console.error('[Hải Trình] Quality fallback',requested,error);
-          settings.quality='high';if(requested!=='ultra')settings.quality='low';
-          shaderFailure=false;shaderErrorText='';
-          applyQuality();renderer.compile(scene,camera);renderer.render(scene,camera);
-          if(shaderFailure){settings.quality='low';shaderFailure=false;applyQuality();}
-          ui.toast('Mức '+requested+' không tương thích. Đã giảm đồ họa để giữ game hoạt động.');
+          try{tryQuality(requested==='ultra'?'high':'low');}
+          catch(fallbackError){console.error('[Hải Trình] High fallback',fallbackError);try{tryQuality('low');}catch(finalError){
+            stopped=true;controls.setActive(false);audio.setActive(false);cancelAnimationFrame(requestId);
+            ui.error('Lỗi đồ họa: '+String(finalError.message||finalError).slice(0,200));
+            ui.el('play').disabled=ui.el('explore').disabled=true;
+          }}
+          ui.toast('Không chạy được mức '+requested+'. Đã thử giảm đồ họa.');
         }
       }else applyWeather();
       ui.settings(settings);saveSettings();
@@ -385,7 +386,7 @@ export async function bootGame() {
     }
   }
 
-  applyQuality(); applyWeather(); ui.settings(settings); ui.sound(settings.sound);
+  applyWeather(); ui.sound(settings.sound);
   clearRound(); setMode('menu'); positionCamera(true); world.update(0, 0); weather.update(0, 0, player.position); ocean.update(0, 0, player, 0);
   // Compile and draw before enabling the start buttons; JS syntax alone cannot
   // detect invalid GLSL. Shader diagnostics stay available in the console.
@@ -395,12 +396,22 @@ export async function bootGame() {
     shaderErrorText=[gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].filter(Boolean).join('\n').slice(0,1200);
     console.error('[Hải Trình] Shader compile failure', gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment));
   };
-  renderer.compile(scene, camera); renderer.render(scene, camera);
-  if(shaderFailure&&settings.quality==='ultra'){
-    console.warn('[Hải Trình] Ultra startup failed; trying High',shaderErrorText);
-    settings.quality='high';shaderFailure=false;shaderErrorText='';applyQuality();renderer.compile(scene,camera);renderer.render(scene,camera);ui.settings(settings);saveSettings();
+  function tryQuality(level){
+    settings.quality=level;shaderFailure=false;shaderErrorText='';
+    applyQuality();
+    renderer.compile(scene,camera);renderer.render(scene,camera);
+    if(shaderFailure)throw new Error(shaderErrorText||'Không biên dịch được shader WebGL.');
+    if(renderer.getContext().isContextLost())throw new Error('WebGL context lost');
   }
-  if(shaderFailure)throw new Error(shaderErrorText||'Không biên dịch được shader WebGL.');
+  const requested=settings.quality;
+  try{tryQuality(requested);}
+  catch(error){
+    console.error('[Hải Trình] First render failed',requested,error);
+    if(requested==='low')throw error;
+    try{tryQuality('low');}catch(finalError){throw new Error('Dựng hình mức '+requested+': '+String(error.message||error)+' | Mức thấp: '+String(finalError.message||finalError));}
+    ui.toast('Đã mở ở mức Thấp do lỗi đồ họa.');saveSettings();
+  }
+  ui.settings(settings);
   ui.ready(); container.dataset.version = VERSION;
   requestId = requestAnimationFrame(frame);
   // Read-only diagnostics support verification without exposing gameplay cheats.
