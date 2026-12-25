@@ -63,6 +63,15 @@ export function createUI(container) {
   const el = id => container.querySelector(`#${id}`);
   let toastTimer;
   const media = matchMedia('(any-pointer:coarse)');
+  // Expansion belongs to the UI; the minimap renderer only draws chart pixels.
+  // Update the visible panel and every button indicator together, including resets.
+  function setMapExpanded(open) {
+    el('map-panel').classList.toggle('expanded', open);
+    el('map-toggle').setAttribute('aria-expanded', String(open));
+    el('map-toggle').setAttribute('aria-label', open ? 'Thu nhỏ bản đồ' : 'Phóng to bản đồ');
+    el('map-toggle').textContent = open ? '↙' : '↗';
+  }
+  setMapExpanded(false);
   return {
     el,
     ready() { el('play').disabled = el('explore').disabled = false; el('play').textContent = 'Ra khơi →'; },
@@ -76,7 +85,7 @@ export function createUI(container) {
       el('end').hidden = menu || playing;
       el('toast').hidden = true;
       container.dataset.mode = mode;
-      if (!playing) { el('map-panel').classList.remove('expanded'); el('map-toggle').setAttribute('aria-expanded', 'false'); }
+      if (!playing) setMapExpanded(false);
     },
     stats(score, hp, points) {
       el('score').innerHTML = `${score} <em>/ 8</em>`;
@@ -96,10 +105,7 @@ export function createUI(container) {
       }
     },
     toggleMap() {
-      const open = el('map-panel').classList.toggle('expanded');
-      el('map-toggle').setAttribute('aria-expanded', String(open));
-      el('map-toggle').setAttribute('aria-label', open ? 'Thu nhỏ bản đồ' : 'Phóng to bản đồ');
-      el('map-toggle').textContent = open ? '↙' : '↗';
+      setMapExpanded(!el('map-panel').classList.contains('expanded'));
     },
     toast(message) {
       clearTimeout(toastTimer); el('toast').textContent = message; el('toast').hidden = false;

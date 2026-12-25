@@ -14,6 +14,8 @@
 - Sửa kẹt phím, nhiều phím cùng chức năng, đa điểm chạm, Space trên nút và lặp Escape.
 - Thêm tiếng biển và hiệu ứng gốc, lưu cài đặt, khởi động âm thanh sau thao tác.
 - Giao diện hàng hải mới, cài đặt trong pause, trạng thái HUD rõ ràng và thông báo lỗi tải.
+- Sửa nhãn/nút phóng to hải đồ bị lệch trạng thái sau tạm dừng hoặc bắt đầu lượt mới.
+- Tính sẵn khoảng cách bờ đảo vào một bản đồ dữ liệu 512×512 để giảm phép tính trên từng điểm ảnh mặt biển; dữ liệu giữ lại 1 MiB, tạo một lần khi mở game.
 
 ## 0.2.0
 

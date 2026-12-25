@@ -1,9 +1,9 @@
 import * as T from '../../shared/three.js';
 import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js';
-import { createUI } from './ui.js';
+import { createUI } from './ui.js?v=0.3.0-r2';
 import { createWorld } from './world.js';
 import { createShip, animateShip } from './ships.js';
-import { createOcean } from './ocean.js';
+import { createOcean } from './ocean.js?v=0.3.0-r2';
 import { createWeather } from './weather.js';
 import { createCombat } from './combat.js';
 import { createControls } from './controls.js';

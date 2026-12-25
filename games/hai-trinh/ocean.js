@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS } from './config.js';
+import { ISLANDS, coastlineRadius } from './config.js';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -9,6 +9,62 @@ const WATER_PALETTES = {
   night:  { deep: '#0d3a54', shallow: '#347d80', sky: '#6483ad', sun: '#b7d7ff', light: [-0.35, 0.72, -0.52], swell: 0.065 },
   storm:  { deep: '#214f60', shallow: '#5d9690', sky: '#869d9e', sun: '#bccbd0', light: [-0.30, 0.80, -0.45], swell: 0.155 }
 };
+
+// The islands never move. Bake their radial shoreline distance once rather than
+// evaluating eight atan/sin/cos combinations for every water pixel every frame.
+// RG stores one 16-bit value in ordinary RGBA8: linear filtering and a linear
+// decode preserve interpolation across byte carries without float extensions.
+const SHORE_SIZE = 512;
+const SHORE_EXTENT = 80;
+const SHORE_MIN = -2;
+const SHORE_MAX = 8;
+
+function createShoreDistanceTexture() {
+  const size=SHORE_SIZE, span=SHORE_EXTENT*2, step=span/size;
+  const distances=new Float32Array(size*size);
+  distances.fill(SHORE_MAX);
+
+  // Rasterize only each island's influence rectangle; the rest is deep water.
+  for(const island of ISLANDS) {
+    const outer=1.17*island.r, inner=.83*island.r;
+    const reach=outer+SHORE_MAX;
+    const firstX=Math.max(0,Math.floor((island.x-reach+SHORE_EXTENT)/step));
+    const lastX=Math.min(size-1,Math.ceil((island.x+reach+SHORE_EXTENT)/step));
+    const firstZ=Math.max(0,Math.floor((island.z-reach+SHORE_EXTENT)/step));
+    const lastZ=Math.min(size-1,Math.ceil((island.z+reach+SHORE_EXTENT)/step));
+    for(let iz=firstZ;iz<=lastZ;iz++) {
+      const dz=-SHORE_EXTENT+(iz+.5)*step-island.z;
+      for(let ix=firstX;ix<=lastX;ix++) {
+        const index=iz*size+ix;
+        if(distances[index]<=SHORE_MIN) continue;
+        const dx=-SHORE_EXTENT+(ix+.5)*step-island.x;
+        const distance=Math.hypot(dx,dz);
+        if(distance-outer>=distances[index]) continue;
+        if(distance-inner<=SHORE_MIN) {distances[index]=SHORE_MIN;continue;}
+        const shore=distance-coastlineRadius(island,Math.atan2(dz,dx));
+        if(shore<distances[index]) distances[index]=Math.max(SHORE_MIN,shore);
+      }
+    }
+  }
+
+  const bytes=new Uint8Array(size*size*4);
+  for(let i=0;i<distances.length;i++) {
+    const value=Math.round((distances[i]-SHORE_MIN)/(SHORE_MAX-SHORE_MIN)*65535);
+    bytes[i*4]=value>>>8;
+    bytes[i*4+1]=value&255;
+    bytes[i*4+3]=255;
+  }
+  const texture=new T.DataTexture(bytes,size,size,T.RGBAFormat,T.UnsignedByteType);
+  texture.name='Static shoreline distance';
+  texture.minFilter=T.LinearFilter;
+  texture.magFilter=T.LinearFilter;
+  texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
+  texture.generateMipmaps=false;
+  texture.colorSpace=T.NoColorSpace;
+  texture.flipY=false;
+  texture.needsUpdate=true;
+  return texture;
+}
 
 const waveGLSL = /* glsl */`
   float surfaceHeight(vec2 p, float t, float amount) {
@@ -39,7 +95,8 @@ const vertexShader = /* glsl */`
 const fragmentShader = /* glsl */`
   uniform float uTime;
   uniform float uSwell;
-  uniform vec3 uIslands[8];
+  uniform sampler2D uShoreDistance;
+  uniform float uShoreScale;
   uniform vec3 uDeep;
   uniform vec3 uShallow;
   uniform vec3 uSky;
@@ -61,14 +118,9 @@ const fragmentShader = /* glsl */`
 
   void main() {
     vec2 p = vWorld.xz;
-    float shore = 100.0;
-    for (int i=0; i<8; i++) {
-      vec2 d = p-uIslands[i].xy;
-      float a = atan(d.y, d.x);
-      float radius = uIslands[i].z * (1.0 + .11*sin(a*3.0+float(i))
-                                             + .06*cos(a*5.0-float(i)));
-      shore = min(shore, length(d)-radius);
-    }
+    // Borders contain SHORE_MAX, so clamping also handles the far ocean safely.
+    vec2 encodedShore=texture2D(uShoreDistance,p*uShoreScale+.5).rg;
+    float shore=dot(encodedShore,vec2(65280.0/65535.0,255.0/65535.0))*10.0-2.0;
 
     float shallow = 1.0-smoothstep(-.2, 6.0, shore);
     float slowNoise = noise(p*.21+vec2(uTime*.035,-uTime*.022));
@@ -148,7 +200,8 @@ export function createOcean(scene) {
   const uniforms = {
     uTime: {value:0},
     uSwell: {value:day.swell},
-    uIslands: {value:ISLANDS.map(i=>new T.Vector3(i.x,i.z,i.r))},
+    uShoreDistance: {value:createShoreDistanceTexture()},
+    uShoreScale: {value:1/(SHORE_EXTENT*2)},
     uDeep: {value:new T.Color(day.deep)},
     uShallow: {value:new T.Color(day.shallow)},
     uSky: {value:new T.Color(day.sky)},
