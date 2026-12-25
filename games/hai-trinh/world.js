@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, coastlineRadius } from './config.js?v=0.4.0';
+import { ISLANDS, coastlineRadius } from './config.js?v=0.5.0';
 
 // Every island uses the same coastline as the water shader and navigation code.
 // Small props are collected into instanced batches, instead of hundreds of draws.
@@ -282,6 +282,7 @@ export function createWorld(scene) {
   root.name = 'Archipelago';
   scene.add(root);
   const obstacles = [], rotors = [];
+  const detailSource=new T.Group(),details=new T.Group();root.add(details);
   let falls = null;
   const terrainMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,map:terrainTexture(),flatShading:false});
 
@@ -295,7 +296,7 @@ export function createWorld(scene) {
     root.add(terrainMesh);
 
     const settlement = [0, 3, 5].includes(island.seed);
-    const treeCount = settlement ? 9 : 15;
+    const treeCount = settlement ? 14 : 21;
     for (let i = 0; i < treeCount; i++) {
       const a = rand() * TAU, r = island.r * (.3 + rand() * .39);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -321,11 +322,34 @@ export function createWorld(scene) {
       const a=-1.65+i*.28+island.seed*.38,rr=island.r*.56,x=Math.cos(a)*rr,z=Math.sin(a)*rr;
       put(g,stone,i%2?mats.stone:mats.paleStone,x,surface(island,x,z)+.33,z,.8+rand()*.65,1.05+rand()*1.1,.72+rand()*.55,rand()*TAU);
     }
+    // Coastal grasses, flowers and clustered rocks are batched by shared mesh.
+    const extra=groupAt(detailSource,island.x,0,island.z);
+    for(let i=0;i<32;i++){
+      const a=rand()*TAU,rr=coastlineRadius(island,a)*(.72+rand()*.16),x=Math.cos(a)*rr,z=Math.sin(a)*rr;
+      if(settlement&&z>0&&Math.abs(x)<island.r*.48)continue;
+      const y=surface(island,x,z);
+      for(let j=0;j<3;j++)put(extra,cone,j===1?mats.lightGreen:mats.deepGreen,x+(j-1)*.12,y+.14,z,.055,.28+rand()*.20,.055,rand()*TAU,(j-1)*.20);
+      if(i%5===0)put(extra,leaf,mats.canvas,x,y+.31,z,.10,.08,.10);
+    }
     if (settlement) {
       cottage(g, -island.r * .28, surface(island, -island.r * .28, 1), 1, .1, mats.roof, .82);
       cottage(g, island.r * .25, surface(island, island.r * .25, 1.3), 1.3, -.35, mats.teal, .73);
-      const path = put(g, box, mats.deck, 0, surface(island, 0, island.r * .45) + .04, island.r * .45, .7, .09, island.r * .45);
-      path.rotation.x = .28;
+      // Follow the ground instead of a single floating rectangular road.
+      for(let i=0;i<12;i++){
+        const z=1.6+i*(island.r*.79-1.6)/12,x=.16*Math.sin(i*.65),dz=(island.r*.79-1.6)/12;
+        const y=surface(island,x,z);
+        const tile=put(g,box,mats.deck,x,y+.07,z,.64,.075,Math.max(.22,dz+.05),.10*Math.cos(i*.65));
+        tile.rotation.x=-Math.atan2(surface(island,x,z+dz*.5)-surface(island,x,z-dz*.5),dz);
+      }
+      if(island.r>=7){
+        const x=-island.r*.44,z=-island.r*.18;
+        cottage(g,x,surface(island,x,z),z,.9,mats.roof,.62);
+        for(let i=0;i<5;i++){
+          const xx=island.r*.19+i*.29,zz=island.r*.40,yy=surface(island,xx,zz);
+          put(extra,box,mats.timber,xx,yy+.23,zz,.07,.46,.07);
+          put(extra,box,mats.deck,xx,yy+.34,zz,.33,.06,.06);
+        }
+      }
       for(let i=0;i<3;i++){
         const x=-1.2-i*.57,z=island.r*.55+.18*i,y=surface(island,x,z);
         put(g,box,mats.timber,x,y+.24,z,.46,.48,.47,i*.34);put(g,box,mats.dark,x,y+.35,z,.49,.055,.49,i*.34);
@@ -342,10 +366,19 @@ export function createWorld(scene) {
         1.1 + rand() * .3, 1.45 + rand() * .9, 1.2, rand() * TAU);
     }
   }
-  batchStatic(staticSource, root);
+  batchStatic(staticSource,root);
+  batchStatic(detailSource,details);
+  // Decorative distant islets are outside the playable boundary.
+  const distant=new T.Group();root.add(distant);
+  const farMat=new T.MeshStandardMaterial({color:0x71928b,roughness:1,flatShading:false});
+  for(let i=0;i<9;i++){
+    const a=i*TAU/9+.24,dist=110+(i%3)*15;
+    const m=new T.Mesh(terrain({x:0,z:0,r:9+(i%4)*2,seed:i%8}),farMat);
+    m.position.set(Math.cos(a)*dist,-.2,Math.sin(a)*dist);m.scale.y=1.6;distant.add(m);
+  }
 
-  // Four gull silhouettes share one dynamic line buffer.
-  const birdPositions = new Float32Array(4 * 4 * 3);
+  // Six gull silhouettes share one dynamic line buffer.
+  const birdPositions = new Float32Array(6 * 4 * 3);
   const birdGeometry = new T.BufferGeometry();
   birdGeometry.setAttribute('position', new T.BufferAttribute(birdPositions, 3));
   const birds = new T.LineSegments(birdGeometry, new T.LineBasicMaterial({ color: 0xf6e8cd }));
@@ -359,8 +392,8 @@ export function createWorld(scene) {
       for (const rotor of rotors) rotor.rotation.z = -time * .38;
       if (falls) falls.flow.uniforms.time.value = time;
       if (quality === 'low') return;
-      for (let i = 0; i < 4; i++) {
-        const a = time * .13 + i * 1.67;
+      for (let i = 0; i < 6; i++) {
+        const a = time * .13 + i * 1.17;
         const x = Math.cos(a) * 17 + 10, z = Math.sin(a) * 12 - 15;
         const y = 8.5 + Math.sin(time * .4 + i) * 1.3;
         const flap = Math.sin(time * 4.4 + i) * .24;
@@ -372,6 +405,7 @@ export function createWorld(scene) {
     setQuality(level) {
       quality = level;
       birds.visible = level !== 'low';
+      details.visible=level!=='low';distant.visible=level!=='low';
       if (falls) { falls.sheet.visible = true; falls.pool.visible = level !== 'low'; }
     },
   };

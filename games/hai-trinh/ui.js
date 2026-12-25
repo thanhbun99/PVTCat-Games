@@ -1,4 +1,4 @@
-import { VERSION, WEATHER_LABELS } from './config.js?v=0.4.0';
+import { VERSION, WEATHER_LABELS } from './config.js?v=0.5.0';
 
 const anchor = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="4" r="2.2"/><path d="M12 6.5V21M7 10h10M3 14c0 4 4 7 9 7s9-3 9-7M3 14l-2 2m2-2 3 2m15-2 2 2m-2-2-3 2"/></svg>';
 const settings = prefix => `
@@ -40,9 +40,9 @@ export function createUI(container) {
     </header>
     <section id="navigation" hidden aria-label="Hải đồ và la bàn">
       <div id="map-panel" class="chart-panel">
-        <div class="chart-heading"><span>HẢI ĐỒ</span><button id="map-toggle" aria-label="Phóng to hải đồ" aria-expanded="false">↗</button></div>
+        <div class="chart-heading"><span>HẢI ĐỒ</span><div class="chart-actions"><button id="map-zoom" type="button" aria-label="Chuyển sang hải đồ cận cảnh" aria-pressed="false">Toàn vùng</button><button id="map-toggle" aria-label="Phóng to hải đồ" aria-expanded="false">↗</button></div></div>
         <canvas id="minimap" aria-label="Hải đồ: tàu của bạn màu trắng, kho báu màu vàng, tàu địch màu đỏ"></canvas>
-        <div class="chart-legend"><span class="legend-ship">Tàu</span><span class="legend-treasure">Kho báu</span><span class="legend-enemy">Hải tặc</span></div>
+        <div class="chart-legend"><span class="legend-ship">Tàu của bạn</span><span class="legend-treasure">Kho báu</span><span class="legend-enemy">Hải tặc</span></div>
         <div class="compass"><span id="bearing">N · 180°</span><span id="weather-label">Trời nắng</span></div>
       </div>
     </section>
@@ -103,6 +103,12 @@ export function createUI(container) {
         button.setAttribute('aria-pressed', String(enabled));
         button.querySelector('[data-sound-label]').textContent = enabled ? 'Bật' : 'Tắt';
       }
+    },
+    setMapZoom(near) {
+      const button=el('map-zoom');
+      button.textContent=near?'Cận cảnh':'Toàn vùng';
+      button.setAttribute('aria-pressed',String(near));
+      button.setAttribute('aria-label',near?'Chuyển sang hải đồ toàn vùng':'Chuyển sang hải đồ cận cảnh');
     },
     toggleMap() {
       setMapExpanded(!el('map-panel').classList.contains('expanded'));

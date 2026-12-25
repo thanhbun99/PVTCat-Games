@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, coastlineRadius } from './config.js?v=0.4.0';
+import { ISLANDS, coastlineRadius } from './config.js?v=0.5.0';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -66,6 +66,27 @@ function createShoreDistanceTexture() {
   return texture;
 }
 
+// Periodic, mipmapped detail replaces per-pixel hash noise. One small texture
+// supplies foam breakup, fine normal variation and seabed structure.
+function waterDetailTexture(){
+  const size=128,bytes=new Uint8Array(size*size*4);let seed=73193;
+  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const layers=[8,16,32,64].map(n=>({n,a:Float32Array.from({length:n*n},random)}));
+  function sample(layer,x,y){
+    const {n,a}=layer,fx=x*n/size,fy=y*n/size,ix=Math.floor(fx),iy=Math.floor(fy);
+    const u=fx-ix,v=fy-iy,uu=u*u*(3-2*u),vv=v*v*(3-2*v);
+    const at=(i,j)=>a[(j%n)*n+(i%n)];
+    return (at(ix,iy)*(1-uu)+at(ix+1,iy)*uu)*(1-vv)+(at(ix,iy+1)*(1-uu)+at(ix+1,iy+1)*uu)*vv;
+  }
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    bytes[i]=Math.round(255*(sample(layers[0],x,y)*.53+sample(layers[1],x,y)*.30+sample(layers[2],x,y)*.17));
+    bytes[i+1]=Math.round(255*sample(layers[2],x,y));bytes[i+2]=Math.round(255*sample(layers[3],x,y));bytes[i+3]=255;
+  }
+  const t=new T.DataTexture(bytes,size,size,T.RGBAFormat,T.UnsignedByteType);
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=T.NoColorSpace;t.needsUpdate=true;return t;
+}
+
 const waveGLSL = /* glsl */`
   float surfaceHeight(vec2 p, float t, float amount) {
     return amount * (sin(dot(p, vec2(.25, .13)) + t * .85) * .62
@@ -98,6 +119,7 @@ const fragmentShader = /* glsl */`
   uniform sampler2D uShoreDistance;
   uniform float uShoreScale;
   uniform float uDetail;
+  uniform sampler2D uWaterDetail;
   uniform vec3 uDeep;
   uniform vec3 uShallow;
   uniform vec3 uSky;
@@ -106,16 +128,7 @@ const fragmentShader = /* glsl */`
   varying vec3 vWorld;
   varying vec3 vWaveNormal;
 
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-  }
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f*f*(3.0 - 2.0*f);
-    return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x),
-               mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.,1.)), f.x), f.y);
-  }
+  float noise(vec2 p){return texture2D(uWaterDetail,p/16.).r;}
 
   void main() {
     vec2 p = vWorld.xz;
@@ -125,20 +138,24 @@ const fragmentShader = /* glsl */`
 
     float shallow=1.-smoothstep(-.25,7.,shore);
     float slowNoise=noise(p*.21+vec2(uTime*.035,-uTime*.022));
-    float n=noise(p*1.55+vec2(uTime*.10,-uTime*.16));
+    vec3 detail=texture2D(uWaterDetail,p*.095+vec2(uTime*.007,-uTime*.011)).rgb;
+    float n=detail.r;
     vec3 water=mix(uDeep,uShallow,pow(shallow,.72)*.94);
-    water*=.88+.21*slowNoise;
+    water*=.83+.28*slowNoise;
+    float reef=smoothstep(.48,.72,detail.g)*smoothstep(.7,2.4,shore)*(1.-smoothstep(3.,6.5,shore));
+    water=mix(water,water*vec3(.48,.73,.68),reef*.46*shallow);
     float r1=dot(p,vec2(1.05,.72))+uTime*1.25;
     float r2=dot(p,vec2(-.84,1.48))-uTime*.92;
     float r3=dot(p,vec2(.31,-.23))+uTime*.34;
     float c1=cos(r1+.65*sin(r3)),c2=cos(r2+.38*sin(r1*.42));
     vec3 ripple=vec3(.085*c1+.048*c2,0.,.047*c1+.082*c2);
+    ripple+=vec3(detail.g-.5,0.,detail.b-.5)*.11;
     // Fine waves fade with screen-space sampling distance.
     if(uDetail>.1){
       float a=dot(p,vec2(3.4,1.7))+uTime*2.15;
       float b=dot(p,vec2(-2.2,3.8))-uTime*1.7;
       float fine=1.-smoothstep(.45,1.45,max(fwidth(a),fwidth(b)));
-      ripple+=vec3(cos(a+.4*sin(r2)),0.,cos(b+.3*sin(r1)))*.028*fine*uDetail;
+      ripple+=vec3(cos(a+.4*sin(r2)),0.,cos(b+.3*sin(r1)))*.043*fine*uDetail;
     }
     vec3 normal=normalize(vWaveNormal+ripple);
     vec3 viewDirection=normalize(cameraPosition-vWorld);
@@ -148,19 +165,22 @@ const fragmentShader = /* glsl */`
     vec3 halfway=normalize(normalize(uLightDirection)+viewDirection);
     float ndh=max(dot(normal,halfway),0.);
     // Restrict broad reflection, sharpen directional highlights.
-    water+=uSun*(pow(ndh,38.)*.055+pow(ndh,225.)*(.25+.75*n)*.68);
+    float sparkle=pow(ndh,260.)*smoothstep(.30,.73,detail.g);
+    water+=uSun*(pow(ndh,44.)*.048+sparkle*.92);
+    float crest=smoothstep(.78,.97,.5+.5*sin(r1+.55*sin(r2)+n*3.));
+    water+=uSky*crest*smoothstep(.46,.79,detail.b)*.075*uDetail;
     float ridge=pow(.5+.5*sin(r1+.35*sin(r2)+slowNoise*3.),12.);
     water+=uSky*ridge*(.015+.025*uDetail)*(.35+.65*n);
-    float caustic=1.-smoothstep(.012,.06,abs(n-.50));
-    water+=uShallow*caustic*shallow*.19;
-    float edge=.19+.18*sin(uTime*1.42+slowNoise*6.28);
+    float caustic=1.-smoothstep(.025,.11,abs(detail.g-.5+sin(r1*.68)*.12));
+    water+=vec3(.18,.28,.18)*caustic*shallow*(.24+.30*uDetail);
+    float edge=.17+.23*sin(uTime*1.42+slowNoise*6.28)+.12*(detail.g-.5);
     float foam=(1.-smoothstep(.06,.32,abs(shore-edge)))*smoothstep(-.35,.04,shore);
-    foam*=.45+.55*n;
+    foam*=.48+.52*smoothstep(.22,.72,detail.b);
     float breaker=1.-smoothstep(.035,.18,abs(shore-1.10-.22*sin(uTime+slowNoise*4.)));
     breaker*=smoothstep(.40,.74,n)*.65;
     float bubbles=1.-smoothstep(.08,.27,abs(shore-1.85-.24*sin(uTime*.74+slowNoise*5.)));
     bubbles*=smoothstep(.56,.82,n)*.23;
-    water=mix(water,mix(uSky,vec3(.78,.89,.83),.73),clamp(foam*.96+breaker+bubbles,0.,.91));
+    water=mix(water,mix(uSky,vec3(.84,.94,.87),.78),clamp(foam*.99+breaker+bubbles,0.,.93));
 
     // Match the distant sea to the atmospheric horizon without an extra pass.
     float fog = smoothstep(95.0,190.0,length(vWorld-cameraPosition));
@@ -198,7 +218,8 @@ const wakeFragmentShader = /* glsl */`
     float bubble=.28+.72*smoothstep(-.45,.8,turbulence);
     float center=(1.-smoothstep(.008,.11,x))*.42;
     float bow=(1.-smoothstep(.06,.21,age))*(1.-smoothstep(.12,.37,x))*.4;
-    float alpha=(vWake*.78+second+center+bow)*bubble*(1.-age)*smoothstep(0.,.045,age)*uStrength;
+    float curls=.45+.55*pow(.5+.5*sin(age*49.-uTime*6.+x*29.),3.);
+    float alpha=(vWake*.88+second+center+bow)*bubble*curls*(1.-age)*smoothstep(0.,.035,age)*uStrength;
     gl_FragColor=vec4(uFoam,alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -214,6 +235,7 @@ export function createOcean(scene) {
     uShoreDistance: {value:createShoreDistanceTexture()},
     uShoreScale: {value:1/(SHORE_EXTENT*2)},
     uDetail:{value:.65},
+    uWaterDetail:{value:waterDetailTexture()},
     uDeep: {value:new T.Color(day.deep)},
     uShallow: {value:new T.Color(day.shallow)},
     uSky: {value:new T.Color(day.sky)},
@@ -231,7 +253,7 @@ export function createOcean(scene) {
   scene.add(surface);
 
   const foamColor={value:new T.Color('#cce8df')};
-  const wakeGeometry=new T.PlaneGeometry(5.8,11,4,14).rotateX(-Math.PI/2);
+  const wakeGeometry=new T.PlaneGeometry(6.8,12,4,16).rotateX(-Math.PI/2);
   function makeWake(){
     const wakeUniforms={uTime:uniforms.uTime,uSwell:uniforms.uSwell,uStrength:{value:0},uFoam:foamColor};
     const wake=new T.Mesh(wakeGeometry,new T.ShaderMaterial({uniforms:wakeUniforms,vertexShader:wakeVertexShader,fragmentShader:wakeFragmentShader,transparent:true,depthWrite:false}));
@@ -239,6 +261,19 @@ export function createOcean(scene) {
     return {wake,strength:wakeUniforms.uStrength};
   }
   const playerWake=makeWake(),enemyWakes=Array.from({length:4},makeWake);
+  // Soft contact shadow and hull-side foam keep vessels anchored to the water.
+  const contactGeo=new T.PlaneGeometry(3.9,6.6,4,8).rotateX(-Math.PI/2);
+  const contactMat=new T.ShaderMaterial({uniforms:{uTime:uniforms.uTime,uSwell:uniforms.uSwell,uFoam:foamColor},vertexShader:wakeVertexShader,
+    fragmentShader:`varying vec2 vUV;uniform float uTime;uniform vec3 uFoam;
+      void main(){vec2 p=(vUV-.5)*2.;float r=length(p*vec2(1.48,1.12));
+        float shade=(1.-smoothstep(.44,1.02,r))*.28;
+        float foam=(1.-smoothstep(.025,.13,abs(r-.86+.045*sin(p.y*18.-uTime*4.))))*.20;
+        foam*=.45+.55*sin(p.y*31.+p.x*16.+uTime*3.)*sin(p.y*31.+p.x*16.+uTime*3.);
+        gl_FragColor=vec4(mix(vec3(.015,.06,.07),uFoam,foam/max(shade+foam,.001)),clamp(shade+foam,0.,.42));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,transparent:true,depthWrite:false});
+  const contacts=Array.from({length:5},()=>{const m=new T.Mesh(contactGeo,contactMat);m.visible=false;m.renderOrder=1;scene.add(m);return m;});
   let quality='medium';
   function moveWake(slot,ship,speed,dt,enabled=true){
     const target=enabled&&ship&&ship.visible!==false?Math.min(1,Math.abs(speed)/7):0;
@@ -246,7 +281,7 @@ export function createOcean(scene) {
     slot.wake.visible=slot.strength.value>.008;
     if(ship){
       const heading=ship.rotation.y+(speed<0?Math.PI:0);
-      slot.wake.rotation.y=heading;slot.wake.position.set(ship.position.x-Math.sin(heading)*7,0,ship.position.z-Math.cos(heading)*7);
+      slot.wake.rotation.y=heading;slot.wake.position.set(ship.position.x-Math.sin(heading)*7.5,0,ship.position.z-Math.cos(heading)*7.5);
     }
   }
 
@@ -254,6 +289,7 @@ export function createOcean(scene) {
     update(dt,time,player,speed=0,enemies=[]) {
       uniforms.uTime.value=time;
       moveWake(playerWake,player,speed,dt);
+      for(let i=0;i<contacts.length;i++){const ship=i===0?player:enemies[i-1]?.ship;const m=contacts[i];m.visible=quality!=='low'&&!!ship&&ship.visible!==false&&(i===0||enemies[i-1].hp>0);if(m.visible){m.position.set(ship.position.x,0,ship.position.z);m.rotation.y=ship.rotation.y;}}
       for(let i=0;i<enemyWakes.length;i++){const e=enemies[i];moveWake(enemyWakes[i],e?.ship,e?.speed||0,dt,quality!=='low'&&!!e&&e.hp>0);}
     },
     setQuality(level) {

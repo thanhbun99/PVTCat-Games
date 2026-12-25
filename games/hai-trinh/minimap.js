@@ -1,60 +1,60 @@
-import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.4.0';
+import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.0';
 
-export function createMinimap(canvas) {
-  const context = canvas.getContext('2d');
-  const size = 320, center = size / 2, scale = 2.12;
-  canvas.width = canvas.height = size;
-  // Terrain is static; only the ship, enemies and remaining treasure redraw.
-  const background = document.createElement('canvas');
-  background.width = background.height = size;
-  const bg = background.getContext('2d');
-  bg.fillStyle = '#0c2e38'; bg.fillRect(0, 0, size, size);
-  bg.strokeStyle = '#bad3c410'; bg.lineWidth = 1;
-  for (let i = 28; i < size; i += 22) {
-    bg.beginPath(); bg.moveTo(i, 0); bg.lineTo(i, size); bg.moveTo(0, i); bg.lineTo(size, i); bg.stroke();
-  }
-  bg.save(); bg.translate(center, center); bg.scale(scale, scale);
-  bg.strokeStyle = '#b7ccbd42'; bg.setLineDash([1, 2]); bg.lineWidth = .4;
-  bg.strokeRect(-WORLD_LIMIT, -WORLD_LIMIT, WORLD_LIMIT * 2, WORLD_LIMIT * 2); bg.setLineDash([]);
-  for (const island of ISLANDS) {
+// Draw terrain once at 2x resolution; redraw moving symbols at only 10 Hz.
+export function createMinimap(canvas){
+  const ctx=canvas.getContext('2d'),size=640,center=size/2,baseScale=4.24;
+  canvas.width=canvas.height=size;
+  const background=document.createElement('canvas');background.width=background.height=size;
+  const bg=background.getContext('2d');
+  bg.fillStyle='#103a45';bg.fillRect(0,0,size,size);
+  bg.strokeStyle='#b9dbcf18';bg.lineWidth=1.5;
+  for(let i=32;i<size;i+=44){bg.beginPath();bg.moveTo(i,0);bg.lineTo(i,size);bg.moveTo(0,i);bg.lineTo(size,i);bg.stroke();}
+  bg.save();bg.translate(center,center);bg.scale(baseScale,baseScale);
+  bg.strokeStyle='#b7ccbd72';bg.setLineDash([1.4,1.8]);bg.lineWidth=.4;
+  bg.strokeRect(-WORLD_LIMIT,-WORLD_LIMIT,WORLD_LIMIT*2,WORLD_LIMIT*2);bg.setLineDash([]);
+  for(const island of ISLANDS){
     bg.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const angle = i / 48 * Math.PI * 2, r = coastlineRadius(island, angle);
-      const x = island.x + Math.cos(angle) * r, z = island.z + Math.sin(angle) * r;
-      if (i) bg.lineTo(x, z); else bg.moveTo(x, z);
-    }
-    bg.fillStyle = '#638c70'; bg.fill(); bg.strokeStyle = '#c9bf7e'; bg.lineWidth = .5; bg.stroke();
+    for(let i=0;i<=64;i++){const a=i/64*Math.PI*2,r=coastlineRadius(island,a),x=island.x+Math.cos(a)*r,z=island.z+Math.sin(a)*r;i?bg.lineTo(x,z):bg.moveTo(x,z);}
+    bg.closePath();bg.fillStyle='#769d7a';bg.fill();bg.strokeStyle='#d5c38b';bg.lineWidth=.9;bg.stroke();
+    bg.fillStyle='#345e51';bg.beginPath();bg.ellipse(island.x,island.z,island.r*.53,island.r*.47,.35,0,Math.PI*2);bg.fill();
   }
   bg.restore();
-  bg.fillStyle = '#adc8c3'; bg.font = '12px system-ui'; bg.textAlign = 'center';
-  bg.fillText('B', center, 15); bg.fillText('N', center, size - 6);
-  bg.fillText('T', 10, center + 4); bg.fillText('Đ', size - 10, center + 4);
-  let elapsed = .2;
+  let elapsed=.2,near=false;
+  function viewport(player){
+    const zoom=near?1.7:1;
+    const half=size/(2*zoom),px=center+player.position.x*baseScale,pz=center+player.position.z*baseScale;
+    const clamp=v=>Math.max(half,Math.min(size-half,v));
+    return {zoom,cx:near?clamp(px):center,cz:near?clamp(pz):center};
+  }
+  function draw(player,heading,treasures,enemies){
+    const {zoom,cx,cz}=viewport(player),half=size/(2*zoom);
+    ctx.drawImage(background,cx-half,cz-half,half*2,half*2,0,0,size,size);
+    function point(x,z){return [center+(center+x*baseScale-cx)*zoom,center+(center+z*baseScale-cz)*zoom];}
+    function marker(x,z,color,diamond=false){
+      const [px,pz]=point(x,z);
+      if(px<12||pz<12||px>size-12||pz>size-12)return;
+      ctx.beginPath();
+      if(diamond){ctx.moveTo(px,pz-9);ctx.lineTo(px+8,pz);ctx.lineTo(px,pz+9);ctx.lineTo(px-8,pz);ctx.closePath();}
+      else ctx.arc(px,pz,7,0,Math.PI*2);
+      ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#071f2b';ctx.lineWidth=2;ctx.stroke();
+    }
+    for(const t of treasures)if(!t.collected){const {x,z}=t.position;marker(x,z,'#ffdb83',true);}
+    for(const e of enemies)if(e.hp>0&&e.ship.visible)marker(e.ship.position.x,e.ship.position.z,'#ff8065');
+    const [px,pz]=point(player.position.x,player.position.z);
+    ctx.save();ctx.translate(px,pz);
+    ctx.beginPath();ctx.arc(0,0,18,0,Math.PI*2);ctx.strokeStyle='#e7eee788';ctx.lineWidth=2;ctx.stroke();
+    ctx.rotate(-heading);ctx.beginPath();ctx.moveTo(0,15);ctx.lineTo(-9,-10);ctx.lineTo(0,-6);ctx.lineTo(9,-10);ctx.closePath();
+    ctx.fillStyle='#fff9e6';ctx.fill();ctx.strokeStyle='#0a2933';ctx.lineWidth=2.5;ctx.stroke();ctx.restore();
+    // Compass remains readable and does not scale or scroll with the world.
+    ctx.font='600 25px "Segoe UI",Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineWidth=5;ctx.strokeStyle='#10333f';ctx.fillStyle='#d6e8df';
+    for(const [label,x,y] of [['B',center,20],['N',center,size-20],['T',20,center],['Đ',size-20,center]]){ctx.strokeText(label,x,y);ctx.fillText(label,x,y);}
+    const bar=20*baseScale*zoom;
+    ctx.fillStyle='#c9dcd4';ctx.fillRect(24,size-36,bar,3);ctx.fillRect(24,size-40,3,11);ctx.fillRect(24+bar-3,size-40,3,11);
+    ctx.font='19px "Segoe UI",Arial,sans-serif';ctx.textAlign='left';ctx.fillText('20 đơn vị',24,size-53);
+  }
   return {
-    update(dt, player, heading, treasures, enemies) {
-      elapsed += dt;
-      if (elapsed < .1) return; // 10Hz is enough for navigation.
-      elapsed = 0;
-      context.drawImage(background, 0, 0);
-      context.save(); context.translate(center, center); context.scale(scale, scale);
-      context.fillStyle = '#ebc87c';
-      for (const t of treasures) {
-        if (t.collected) continue;
-        const { x, z } = t.ship ? t.ship.position : t.position;
-        context.beginPath(); context.moveTo(x, z - 1.8); context.lineTo(x + 1.5, z);
-        context.lineTo(x, z + 1.8); context.lineTo(x - 1.5, z); context.closePath(); context.fill();
-      }
-      context.fillStyle = '#ee8d74';
-      for (const e of enemies) {
-        if (e.hp <= 0 || !e.ship.visible) continue;
-        context.beginPath(); context.arc(e.ship.position.x, e.ship.position.z, 1.5, 0, Math.PI * 2); context.fill();
-      }
-      context.translate(player.position.x, player.position.z);
-      context.rotate(-heading); // local +Z is south on the chart.
-      context.beginPath(); context.moveTo(0, 4); context.lineTo(-2.3, -2.7);
-      context.lineTo(0, -1.7); context.lineTo(2.3, -2.7); context.closePath();
-      context.fillStyle = '#ffffff'; context.fill(); context.strokeStyle = '#082630'; context.lineWidth = .6; context.stroke();
-      context.restore();
-    },
+    toggleZoom(){near=!near;elapsed=.2;return near;},
+    update(dt,player,heading,treasures,enemies){elapsed+=dt;if(elapsed<.1)return;elapsed=0;draw(player,heading,treasures,enemies);}
   };
 }

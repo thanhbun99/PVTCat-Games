@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.4.0';
-import { createUI } from './ui.js?v=0.4.0';
-import { createWorld } from './world.js?v=0.4.0';
-import { createShip, animateShip } from './ships.js?v=0.4.0';
-import { createOcean } from './ocean.js?v=0.4.0';
-import { createWeather } from './weather.js?v=0.4.0';
-import { createCombat } from './combat.js?v=0.4.0';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.0';
+import { createUI } from './ui.js?v=0.5.0';
+import { createWorld } from './world.js?v=0.5.0';
+import { createShip, animateShip } from './ships.js?v=0.5.0';
+import { createOcean } from './ocean.js?v=0.5.0';
+import { createWeather } from './weather.js?v=0.5.0';
+import { createCombat } from './combat.js?v=0.5.0';
 import { createControls } from './controls.js';
 import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js?v=0.4.0';
+import { createMinimap } from './minimap.js?v=0.5.0';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -185,6 +185,7 @@ export async function bootGame() {
   ui.el('resume').onclick = () => mode === 'pause' ? setMode('play') : start(exploring);
   ui.el('home').onclick = home;
   ui.el('map-toggle').onclick = () => { ui.toggleMap(); renderer.domElement.focus({ preventScroll: true }); };
+  ui.el('map-zoom').onclick=()=>{ui.setMapZoom(minimap.toggleZoom());renderer.domElement.focus({preventScroll:true});};
   for (const select of container.querySelectorAll('[data-setting]')) {
     select.addEventListener('change', () => {
       settings[select.dataset.setting] = select.value;

@@ -1,5 +1,12 @@
 # Lịch sử Hải Trình
 
+## 0.5.0 — 2026-12-25
+
+- Mở rộng hải đồ và thêm Toàn vùng / Cận cảnh; nâng độ phân giải, ký hiệu và thước tỷ lệ.
+- Nâng shader mặt biển bằng bản đồ chi tiết tuần hoàn, ánh sáng, bọt, đá ngầm mô phỏng và bóng tiếp xúc tàu.
+- Thêm buồm tam giác, đèn, chi tiết lan can; tăng chi tiết cảnh vật, đường ven đồi, làng và đảo nền.
+- Giữ bản đồ gameplay, nhiệm vụ, va chạm, ba mức đồ họa và tiếng Việt.
+
 ## 0.4.0 — 2026-12-25
 
 - Nâng cấp shader nước: sóng nhỏ đa hướng, ánh phản chiếu tập trung, bọt ven bờ và vệt nước tàu địch; hiệu ứng chi tiết giảm theo mức đồ họa.

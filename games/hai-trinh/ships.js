@@ -46,6 +46,20 @@ function clothTexture(){
   const t=new T.DataTexture(data,size,size,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
 }
 const clothMap=clothTexture();
+// Triangular staysail has a curved surface and real UVs, not a flat triangle.
+function jibGeometry(){
+  const n=10,v=[],uv=[],idx=[],rows=[];
+  for(let i=0;i<=n;i++){const t=i/n;rows[i]=v.length/3;
+    for(let j=0;j<=i;j++){const u=i?j/i:0;
+      v.push(Math.sin(u*Math.PI)*Math.sin(t*Math.PI)*.34,4.76-3.18*t, .73+t*(.15+1.79*u));
+      uv.push(u,1-t);}
+  }
+  for(let i=0;i<n;i++)for(let j=0;j<=i;j++){
+    const a=rows[i]+j,b=rows[i+1]+j;idx.push(a,b,b+1);if(j<i)idx.push(a,b+1,a+1);
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+const jib=jibGeometry();
 const material = (color, options = {}) => new T.MeshStandardMaterial({ color, roughness: .8, ...options });
 const materials = {
   hull: material(0xf2d5a5, { map: timberMap }),
@@ -225,6 +239,22 @@ function fixedModel(enemy) {
   rope(g, [0, 1.5, 2.85], [0, 4.95, .62], .015);
   rope(g, [0, 4.95, .62], [0, 4.48, -.95], .014);
   rope(g, [0, 4.48, -.95], [0, 1.66, -2.0], .014);
+  // Finishing details are merged into existing material batches.
+  mesh(g,jib,enemy?materials.enemySail:materials.cream,0,0,0);
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++){
+      const z=-1.60+i*.53,w=.70+.21*Math.sin((i+1)*Math.PI/7);
+      mesh(g,box,materials.timber,side*w,1.085,z,.045,.20,.055);
+    }
+    const x=side*.53;
+    mesh(g,cylinder,materials.dark,x,1.79,-1.84,.045,.32,.045);
+    mesh(g,box,materials.brass,x,1.93,-1.84,.19,.24,.19);
+    mesh(g,box,materials.window,x,1.93,-1.95,.115,.15,.035);
+    mesh(g,box,materials.dark,x,2.075,-1.84,.23,.055,.23);
+    rope(g,[side*.76,1.21,-1.05],[side*.64,1.21,-1.85],.025,materials.brass);
+  }
+  mesh(g,box,enemy?materials.red:materials.teal,0,1.67,-1.90,.73,.16,.065);
+  mesh(g,box,materials.brass,0,1.67,-1.94,.18,.09,.028);
   // Bow cannon matches the forward-firing gameplay.
   mesh(g, cylinder, materials.dark, 0, 1.14, 1.69, .11, .58, .11, Math.PI / 2);
   mesh(g, box, materials.timber, 0, 1.04, 1.48, .36, .16, .43);
@@ -239,7 +269,7 @@ function addSail(visual, enemy, width, height, top, z, phase) {
   const base = new Float32Array(position.array.length);
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i);
-    const billow=Math.cos(x*Math.PI)*Math.sin((.5-y)*Math.PI*.83)*.57;
+    const billow=Math.cos(x*Math.PI)*Math.sin((.5-y)*Math.PI*.83)*.66+.023*Math.cos(x*Math.PI*6)*Math.sin((.5-y)*Math.PI);
     const taper=1-.075*Math.sin((.5-y)*Math.PI);
     position.setXYZ(i,x*width*taper,y*height+.055*Math.sin((x+.5)*Math.PI)*(.5-y),billow);
   }

@@ -3,7 +3,7 @@ import * as T from '../../shared/three.js';
 // Deliberate art presets: nighttime retains enough fill light to navigate.
 const PRESETS = {
   dawn: { sky:'#697f9c', horizon:'#e8b99a', sun:'#ffd293', ground:'#576e6b', light:[-.65,.42,-.64], direct:1.75, fill:1.45, exposure:1.05, fog:[90,210], cloud:'#e9cbb6', roughness:.25 },
-  day: { sky:'#6f9cbd', horizon:'#a8d1da', sun:'#fff0d5', ground:'#365b54', light:[-.48,.80,-.35], direct:2.35, fill:1.48, exposure:1.06, fog:[90,210], cloud:'#e7ece6', roughness:0 },
+  day: { sky:'#78a8c4', horizon:'#b5dce1', sun:'#fff0d5', ground:'#385e55', light:[-.48,.80,-.35], direct:2.45, fill:1.55, exposure:1.07, fog:[86,205], cloud:'#e7ece6', roughness:0 },
   sunset: { sky:'#697e99', horizon:'#dca48a', sun:'#ffd197', ground:'#525c65', light:[-.65,.36,-.62], direct:1.9, fill:1.35, exposure:1.05, fog:[85,200], cloud:'#dcc1ad', roughness:.25 },
   night: { sky:'#101d38', horizon:'#6483ad', sun:'#b7d7ff', ground:'#263d58', light:[-.35,.72,-.52], direct:.90, fill:1.1, exposure:1.10, fog:[85,185], cloud:'#52657c', roughness:.15 },
   storm: { sky:'#3d5364', horizon:'#869d9e', sun:'#bccbd0', ground:'#3c535c', light:[-.30,.80,-.45], direct:.7, fill:1.55, exposure:1.04, fog:[48,115], cloud:'#7a8a91', roughness:1 }
