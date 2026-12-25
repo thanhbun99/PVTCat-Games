@@ -2,3 +2,5 @@
 #panel a{color:#ecd39b}.settings label:last-child{grid-column:span 2}.settings label:nth-last-child(2){grid-column:span 2}.stats strong{font-size:21px}
 
 .asset-status{font-size:11px;line-height:1.55;color:#b9d1c6;margin-top:12px;padding:8px 10px;border:1px solid #8da49e36;border-radius:6px;overflow-wrap:anywhere}.settings label:nth-last-child(2){grid-column:auto}.settings label:last-child{grid-column:span 2}
+
+.startup{font-size:10px;line-height:1.55;color:#a8c0bd;margin-top:8px;font-variant-numeric:tabular-nums}

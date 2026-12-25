@@ -38,9 +38,10 @@ const materials = {
 };
 
 export function usePhotoWood(maps){
-  if(!maps)return false;
-  for(const mat of [materials.hull,materials.deck]){Object.assign(mat,maps);mat.color.set(0xffffff);mat.roughness=1;mat.needsUpdate=true;}
-  return true;
+  for(const [mat,color,roughness] of [[materials.hull,0xdac5a5,.8],[materials.deck,0xe4cfae,.94]]){
+    Object.assign(mat,maps||timberMaps);mat.color.set(maps?0xffffff:color);mat.roughness=maps?1:roughness;mat.needsUpdate=true;
+  }
+  return !!maps;
 }
 
 function mesh(parent, geometry, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {

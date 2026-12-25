@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { WaterMesh } from 'three/addons/objects/WaterMesh.js';
 import { positionGeometry,positionWorld,uniform,vec2,vec3,float,dot,sin,cos,mix,smoothstep,abs,clamp,texture,normalize,cameraPosition } from 'three/tsl';
-import { COASTS,coastRadius,waterNormals,foamNoise } from './environment.js?v=0.8.0';
+import { COASTS,coastRadius,waterNormals,foamNoise } from './environment.js?v=0.8.1';
 
 // Directions live in the water plane: world x,z = local x,-y.
 // The same wave constants drive GPU displacement and approximate CPU buoyancy.
@@ -23,8 +23,9 @@ function makeShore(){
   for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++){
     const x=(ix+.5)/n*extent*2-extent,z=(iy+.5)/n*extent*2-extent;let d=12;
     for(let j=0;j<COASTS.length;j++){
-      const [cx,cz,r]=COASTS[j],dx=x-cx,dz=z-cz,dist=Math.hypot(dx,dz);
-      if(dist-r*1.215>=d)continue;
+      const [cx,cz,r]=COASTS[j],dx=x-cx,dz=z-cz,bound=r*1.215+d;
+      if(bound<=0||Math.abs(dx)>=bound||Math.abs(dz)>=bound||dx*dx+dz*dz>=bound*bound)continue;
+      const dist=Math.sqrt(dx*dx+dz*dz);
       d=Math.min(d,dist-coastRadius(r,j+4,Math.atan2(dz,dx))*.975);
     }
     const value=Math.round(Math.max(0,Math.min(1,(d+4)/16))*65535),i=(iy*n+ix)*4;

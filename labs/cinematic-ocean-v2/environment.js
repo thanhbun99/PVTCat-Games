@@ -7,14 +7,20 @@ function noiseField(n,seed){
   let state=seed>>>0;
   const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
   const layers=[4,8,16,32,64].map((s,i)=>({s,a:Float32Array.from({length:s*s},random),w:[.34,.27,.20,.13,.06][i]}));
-  function sample(l,x,y){
-    const fx=x*l.s/n,fy=y*l.s/n,ix=Math.floor(fx),iy=Math.floor(fy),u=fx-ix,v=fy-iy;
-    const a=u*u*(3-2*u),b=v*v*(3-2*v);
-    const at=(i,j)=>l.a[((j%l.s+l.s)%l.s)*l.s+(i%l.s+l.s)%l.s];
-    return ((at(ix,iy)*(1-a)+at(ix+1,iy)*a)*(1-b)+(at(ix,iy+1)*(1-a)+at(ix+1,iy+1)*a)*b)*l.w;
-  }
   const values=new Float32Array(n*n);
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++)values[y*n+x]=layers.reduce((v,l)=>v+sample(l,x,y),0);
+  // Precompute interpolation coordinates for each octave. No closures,
+  // modulo, floor, or reduction inside the inner pixel loop.
+  for(const {s,a,w} of layers){
+    const i0=new Int32Array(n),i1=new Int32Array(n),blend=new Float64Array(n);
+    for(let i=0;i<n;i++){const f=i*s/n,k=Math.floor(f),u=f-k;i0[i]=k;i1[i]=(k+1)%s;blend[i]=u*u*(3-2*u);}
+    for(let y=0;y<n;y++){
+      const row0=i0[y]*s,row1=i1[y]*s,b=blend[y];
+      for(let x=0;x<n;x++){
+        const u=blend[x],a0=a[row0+i0[x]]*(1-u)+a[row0+i1[x]]*u,a1=a[row1+i0[x]]*(1-u)+a[row1+i1[x]]*u;
+        values[y*n+x]+=((a0*(1-b)+a1*b)*w);
+      }
+    }
+  }
   return values;
 }
 function dataTexture(bytes,n){
@@ -115,7 +121,7 @@ export function createCoast(scene){
   const palmTrunks=batch(palmStem,bark,palms),fronds=[];
   const spin=new T.Matrix4();for(const matrix of palms)for(let i=0;i<8;i++){spin.makeRotationY(i*tau/8);fronds.push(matrix.clone().multiply(spin));}
   const palmCanopy=batch(palmLeaf,new T.MeshStandardMaterial({color:0x5b8943,roughness:1,side:T.DoubleSide}),fronds);
-  return {usePhotoRock(maps){if(!maps)return false;Object.assign(stoneMat,maps);stoneMat.color.set(0xffffff);stoneMat.roughness=1;stoneMat.needsUpdate=true;return true;},setQuality(q){
+  return {usePhotoRock(maps){Object.assign(stoneMat,maps||{map:null,normalMap:null,roughnessMap:null});stoneMat.color.set(maps?0xffffff:0x777c72);stoneMat.roughness=maps?1:.94;stoneMat.needsUpdate=true;return !!maps;},setQuality(q){
     const ratio=q==='low'?.45:q==='medium'?.76:1;
     forest.count=Math.floor(leaves.length*ratio/4)*4;wood.count=Math.floor(trunks.length*ratio);boulders.count=Math.floor(rocks.length*(q==='low'?.6:1));palmTrunks.count=Math.floor(palms.length*ratio);palmCanopy.count=palmTrunks.count*8;far.visible=q!=='low';
   }};
