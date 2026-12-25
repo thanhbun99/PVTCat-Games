@@ -1,6 +1,6 @@
 # PVTCat Games
 
-## Hải Trình — Alpha 0.3.0
+## Hải Trình — Alpha 0.4.0
 
 Game hải trình 3D bằng tiếng Việt: lái tàu qua quần đảo, thu thập 8 kho báu và chiến đấu với 4 tàu hải tặc. Chế độ **Khám phá** cho phép đi dạo và thu thập kho báu mà không có tàu địch.
 
@@ -15,23 +15,27 @@ Game hải trình 3D bằng tiếng Việt: lái tàu qua quần đảo, thu th�
 | W / ↑ | Tiến |
 | S / ↓ | Lùi |
 | A / ←, D / → | Rẽ trái, phải theo hướng mũi tàu |
-| Space | Bắn đại bác phía trước |
+| Phím cách | Bắn đại bác phía trước |
 | Esc | Tạm dừng / tiếp tục |
 | M | Phóng to / thu nhỏ hải đồ |
 
-Thiết bị cảm ứng có nút tiến/lùi/rẽ và bắn; hỗ trợ giữ nhiều nút cùng lúc. Hải đồ: tàu của bạn màu trắng, kho báu vàng, hải tặc đỏ. Máu ban đầu 100%; mỗi đạn địch gây 10 sát thương; mỗi tàu địch chịu 3 phát bắn. Kho báu +100 điểm, đánh chìm tàu +150 điểm. Thu đủ 8 kho báu sẽ hoàn thành chế độ Ra khơi.
+Thiết bị cảm ứng có nút tiến/lùi/rẽ và bắn; hỗ trợ giữ nhiều nút cùng lúc. Hải đồ: tàu của bạn màu trắng, kho báu vàng, hải tặc đỏ. Độ bền tàu ban đầu 100%; mỗi đạn địch gây 10 sát thương; mỗi tàu địch chịu 3 phát bắn. Kho báu +100 điểm, đánh chìm tàu +150 điểm. Thu đủ 8 kho báu sẽ hoàn thành chế độ Ra khơi.
 
 ### Phiên bản hiện tại
+
+- Mặt biển có sóng nhỏ đa hướng, phản sáng tập trung, bọt ven bờ và vệt nước tàu địch.
+- Địa hình có chi tiết bề mặt, cây cọ cong, đá, nhà và hàng hóa ở bến cảng; buồm có nếp vải và thân tàu thêm chi tiết.
+- Ngăn tàu sống chồng lấn khi di chuyển; chuẩn hóa tiếng Việt và font hiển thị.
 
 - Biển có độ cao sóng, ánh sáng phản quang mô phỏng, nước nông và bọt ven bờ; vệt nước tàu giữ trên mặt biển.
 - Đảo có làng ven biển, cầu cảng, cây, hải đăng, cối xay gió và thác nước.
 - Tàu có thân gỗ, boong, dây buồm, cửa sổ, đại bác; buồm và cờ chuyển động.
-- Chọn Bình minh / Nắng / Hoàng hôn / Đêm / Giông. Giông có mưa và chớp nhẹ, không đổi độ khó.
+- Chọn Bình minh / Trời nắng / Hoàng hôn / Ban đêm / Mưa giông. Mưa giông có mưa và chớp nhẹ, không đổi độ khó.
 - Bản đồ nhỏ, hướng la bàn, hiệu ứng bắn/trúng đạn/nước bắn và tàu chìm.
 - Âm thanh môi trường và hiệu ứng được tạo trong trình duyệt. Mặc định tắt; chỉ khởi động sau thao tác người dùng.
 - Ba mức đồ họa: Thấp / Cân bằng / Cao. Cân bằng là mặc định. FPS hiển thị trên màn hình đủ rộng; tốc độ thực tế phụ thuộc thiết bị.
 - Tạm dừng khi đổi tab hoặc mất focus; chế độ tạm dừng có cài đặt hình ảnh/âm thanh.
-- Lưu tùy chọn đồ họa, bầu trời và âm thanh trên trình duyệt. Chưa lưu tiến trình của lượt chơi.
+- Lưu tùy chọn đồ họa, khung cảnh và âm thanh trên trình duyệt. Chưa lưu tiến trình của lượt chơi.
 
 ### Cấu trúc
 

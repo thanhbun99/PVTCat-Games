@@ -3,7 +3,7 @@ const slowLoad = setTimeout(() => {
   if (status?.isConnected) status.textContent = 'Đang tải đồ họa. Lần mở đầu tiên cần kết nối mạng.';
 }, 6000);
 try {
-  const { bootGame } = await import('./main.js?v=0.3.0-r2');
+  const { bootGame } = await import('./main.js?v=0.4.0');
   await bootGame();
 } catch (error) {
   console.error('[Hải Trình] Startup failed', error);

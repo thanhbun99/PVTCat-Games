@@ -20,3 +20,15 @@ h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(64px,7vw,100px);f
 @media(any-pointer:coarse){#navigation{bottom:155px}.mission{bottom:143px;left:20px;max-width:calc(100% - 182px);font-size:10px}.menu-footer{max-width:450px}.chart-panel.expanded{width:min(360px,calc(100vw - 32px),calc(100dvh - 240px))}}
 @media(max-height:600px) and (min-width:601px){#menu{padding:18px 28px}.menu-content{padding:16px 0;max-width:445px}h1{font-size:60px;margin:12px 0 10px;line-height:.98}h1 br{display:none}h1 span{margin-left:14px}.intro-copy{font-size:14px;line-height:1.4;margin-bottom:15px}.mode-hint{margin:10px 0 12px;font-size:10px}.menu-content .eyebrow{font-size:9px}.settings-grid{padding-top:12px}.menu-actions button{padding:10px 18px;min-height:40px}.menu-footer{padding-top:6px}.chart-panel{width:120px}.mission{bottom:15px;left:210px;max-width:calc(100% - 330px)}#navigation{bottom:118px}.dpad{grid-template-columns:repeat(3,45px)}.dpad button{width:45px;height:45px}.fire-button{width:65px;height:65px}}
 @media(prefers-reduced-motion:reduce){button,select,#health-fill,#damage-flash{transition:none}}
+
+/* Vietnamese typography: consistent local font family and natural spacing. */
+:root{font-family:"Segoe UI",Arial,system-ui,sans-serif;font-synthesis:weight}
+h1,.modal-card h2,.boot-screen strong{font-family:"Times New Roman",Georgia,serif;letter-spacing:0;line-height:1.10}
+h1 span{letter-spacing:0}
+.scene-caption strong{font-family:"Segoe UI",Arial,sans-serif;letter-spacing:0;font-weight:500;line-height:1.4;font-size:20px}
+.eyebrow,.label,.settings-grid label,.chart-heading,.scene-caption{letter-spacing:.075em}
+.intro-copy{font-weight:400}.settings-grid label{font-size:11px;letter-spacing:.025em;line-height:1.4}
+.settings-grid select{font-size:13px}.setting-switch{gap:7px}.menu-footer{font-size:11px;letter-spacing:0;line-height:1.65}
+.compass{letter-spacing:0;gap:6px;flex-wrap:wrap}
+@media(max-width:600px){h1{font-size:clamp(54px,16vw,72px);line-height:1.1}.settings-grid{flex-wrap:wrap}.settings-grid label{flex:1 1 43%}.setting-switch{width:100%;justify-content:space-between}.menu-footer{font-size:10px}.label{letter-spacing:.03em}.compass{gap:3px}}
+@media(max-height:600px) and (min-width:601px){h1{line-height:1.06}.menu-footer{font-size:9px}}

@@ -34,7 +34,18 @@ function woodTexture() {
   texture.needsUpdate = true;
   return texture;
 }
-const timberMap = woodTexture();
+const timberMap=woodTexture();
+function clothTexture(){
+  const size=128,data=new Uint8Array(size*size*4);let seed=731;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const seam=(x%32===0||x===127||y===0||y===127)?.76:1;
+    const shade=(239+6*Math.sin(x*Math.PI/2)*Math.cos(y*Math.PI/2)+8*(seed/4294967296))*seam;
+    const p=(y*size+x)*4;data[p]=data[p+1]=data[p+2]=Math.round(shade);data[p+3]=255;
+  }
+  const t=new T.DataTexture(data,size,size,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
+}
+const clothMap=clothTexture();
 const material = (color, options = {}) => new T.MeshStandardMaterial({ color, roughness: .8, ...options });
 const materials = {
   hull: material(0xf2d5a5, { map: timberMap }),
@@ -42,8 +53,8 @@ const materials = {
   timber: material(0x875b36), dark: material(0x283637, { metalness: .22 }),
   rope: material(0x72583d), brass: material(0xd0a75c, { metalness: .18, roughness: .53 }),
   teal: material(0x397e78), red: material(0x934d43),
-  cream: material(0xe9d9b3, { side: T.DoubleSide }),
-  enemySail: material(0xaf5c4d, { side: T.DoubleSide }),
+  cream: material(0xf3e2be,{side:T.DoubleSide,map:clothMap,roughness:1}),
+  enemySail: material(0xb65b46,{side:T.DoubleSide,map:clothMap,roughness:1}),
   window: material(0xf0c86c, { emissive: 0xffc778, emissiveIntensity: .32, roughness: .3 }),
 };
 
@@ -151,7 +162,9 @@ function fixedModel(enemy) {
     for (let i = 0; i < contours.length - 1; i++) {
       const [z0, x0] = contours[i], [z1, x1] = contours[i + 1];
       rope(g, [x0 * side, .86, z0], [x1 * side, .86, z1], .068, accent);
-      rope(g, [x0 * side, .57, z0], [x1 * side, .57, z1], .045, materials.brass);
+      rope(g,[x0*side,.57,z0],[x1*side,.57,z1],.045,materials.brass);
+      rope(g,[x0*side*.97,.32,z0],[x1*side*.97,.32,z1],.022,materials.timber);
+      rope(g,[x0*side*.985,.75,z0],[x1*side*.985,.75,z1],.023,materials.timber);
       if (i < 4) {
         rope(g, [x0 * side, 1.0, z0], [x0 * side, 1.22, z0], .025, materials.timber);
         rope(g, [x0 * side, 1.22, z0], [x1 * side, 1.22, z1], .027, materials.timber);
@@ -172,7 +185,15 @@ function fixedModel(enemy) {
     mesh(g, box, materials.window, x, 1.28, -1.90, .22, .21, .03);
     mesh(g, box, materials.brass, x, 1.28, -1.92, .025, .24, .025);
   }
-  mesh(g, box, accent, 0, 1.49, -1.89, 1.37, .1, .06);
+  mesh(g,box,accent,0,1.49,-1.89,1.37,.1,.06);
+  mesh(g,box,materials.brass,0,1.12,-1.92,1.34,.045,.07);
+  for(const side of [-1,1]){
+    mesh(g,box,materials.brass,side*.67,1.30,-1.85,.045,.40,.06);
+    mesh(g,box,materials.window,side*.66,1.30,-1.40,.035,.23,.25);
+    for(const z of [-1.52,-.65,.18])mesh(g,box,materials.brass,side*.86,.78,z,.06,.045,.12);
+    mesh(g,cylinder,materials.timber,side*.33,1.20,.12,.17,.36,.17);
+    mesh(g,cylinder,materials.dark,side*.33,1.26,.12,.18,.045,.18);
+  }
   // Hatch, rope drums, and a small wheel add recognisable deck details.
   mesh(g, box, materials.dark, 0, 1.02, -.55, .66, .05, .44);
   for (let i = 0; i < 5; i++) mesh(g, box, materials.timber, -.26 + i * .13, 1.055, -.55, .055, .025, .41);
@@ -218,8 +239,9 @@ function addSail(visual, enemy, width, height, top, z, phase) {
   const base = new Float32Array(position.array.length);
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i);
-    const billow = Math.cos(x * Math.PI) * Math.sin((.5 - y) * Math.PI * .83) * .37;
-    position.setXYZ(i, x * width, y * height, billow);
+    const billow=Math.cos(x*Math.PI)*Math.sin((.5-y)*Math.PI*.83)*.57;
+    const taper=1-.075*Math.sin((.5-y)*Math.PI);
+    position.setXYZ(i,x*width*taper,y*height+.055*Math.sin((x+.5)*Math.PI)*(.5-y),billow);
   }
   base.set(position.array);
   geometry.computeVertexNormals();

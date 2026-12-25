@@ -1,4 +1,4 @@
-import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js';
+import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.4.0';
 
 export function createMinimap(canvas) {
   const context = canvas.getContext('2d');

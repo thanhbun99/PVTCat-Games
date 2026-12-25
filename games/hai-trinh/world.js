@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, coastlineRadius } from './config.js';
+import { ISLANDS, coastlineRadius } from './config.js?v=0.4.0';
 
 // Every island uses the same coastline as the water shader and navigation code.
 // Small props are collected into instanced batches, instead of hundreds of draws.
@@ -51,30 +51,32 @@ function surface(island, x, z) {
   const q = Math.min(1, Math.hypot(x, z) / coastlineRadius(island, angle));
   const hill = [2.4, 4.1, 3.1, 2.2, 2.8, 1.65, 3.8, 3.1][island.seed];
   const rise = T.MathUtils.smoothstep(1 - q, 0, .66);
-  return .11 + rise * hill + Math.sin(angle * 3 + island.seed) * .17 * rise * q;
+  const form=Math.sin(angle*2+island.seed*1.7)*.34+Math.cos(angle*5-island.seed)*.18;
+  return .11+rise*hill+form*rise*q*2.1;
 }
 
 function terrain(island) {
-  const segments = 56;
-  const rings = [1.035, 1, .94, .84, .68, .47, .24];
-  const positions = [], colors = [], indices = [];
-  const shore = new T.Color(0xe7d0a1), wetSand = new T.Color(0xafb48c);
-  const grass = new T.Color(0x76935a), hill = new T.Color(0x5f8054);
+  const segments=72;
+  const rings=[1.035,1,.965,.925,.875,.80,.71,.60,.48,.35,.21,.10];
+  const positions=[],colors=[],indices=[],uv=[];
+  const shore=new T.Color(0xe3c99b),wetSand=new T.Color(0xb9ac85);
+  const grass=new T.Color([0x78944e,0x617c44,0x77985a,0x8c9c56,0x527b50,0x91a363,0x658153,0x6f934d][island.seed]),hill=new T.Color(0x526d42);
   for (let ring = 0; ring < rings.length; ring++) {
     for (let i = 0; i < segments; i++) {
       const a = i * TAU / segments;
       const r = coastlineRadius(island, a) * rings[ring];
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const y = ring === 0 ? -.38 : ring === 1 ? .06 : surface(island, x, z);
-      positions.push(x, y, z);
-      const c = ring === 0 ? wetSand.clone() : ring < 3 ? shore.clone() : grass.clone().lerp(hill, ring / rings.length * .7);
-      c.multiplyScalar(.96 + .055 * Math.sin(i * 1.93 + island.seed * 7 + ring));
+      positions.push(x,y,z);uv.push(x*.30,z*.30);
+      const patch=.5+.5*Math.sin(x*.72+Math.cos(z*.54+island.seed)*1.7);
+      const c=ring===0?wetSand.clone():ring<3?shore.clone():shore.clone().lerp(grass.clone().lerp(hill,patch*.33),T.MathUtils.smoothstep(1-rings[ring],.055,.23));
+      c.multiplyScalar(.94+.10*patch+.045*Math.sin(i*1.93+island.seed*7+ring));
       colors.push(c.r, c.g, c.b);
     }
   }
   const centerIndex = positions.length / 3;
   positions.push(0, surface(island, 0, 0), 0);
-  colors.push(hill.r, hill.g, hill.b);
+  colors.push(hill.r,hill.g,hill.b);uv.push(0,0);
   for (let r = 0; r < rings.length - 1; r++) {
     for (let i = 0; i < segments; i++) {
       const a = r * segments + i, b = r * segments + (i + 1) % segments;
@@ -89,23 +91,29 @@ function terrain(island) {
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
 }
 
+// Shared curved frond mesh, instanced together with other island props.
+const frondGeometry=(()=>{
+  const v=[],idx=[];
+  for(let i=0;i<=7;i++){const t=i/7,ww=.24*Math.sin(Math.PI*t)*(.95-.3*t);
+    const y=.43*Math.sin(t*Math.PI)-.45*t*t,z=t*1.72;
+    v.push(-ww,y-.06*Math.sin(t*Math.PI),z,0,y+.045,z,ww,y-.06*Math.sin(t*Math.PI),z);}
+  for(let i=0;i<7;i++)for(let j=0;j<2;j++){const a=i*3+j;idx.push(a,a+3,a+1,a+1,a+3,a+4);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return g;
+})();
+const palmMats=[material(0x467543,{side:T.DoubleSide}),material(0x7d9d4c,{side:T.DoubleSide})];
 function tree(parent, x, y, z, scale, angle, palm = false) {
   const g = groupAt(parent, x, y, z, angle, scale);
   if (palm) {
     put(g, cylinder, mats.bark, .12, 1.12, 0, .12, 2.35, .12, 0, -.10);
     put(g, cylinder, mats.bark, .28, 2.30, 0, .09, .3, .09);
-    for (let i = 0; i < 6; i++) {
-      const a = i * TAU / 6;
-      const frond = put(g, leaf, i % 2 ? mats.green : mats.deepGreen,
-        Math.sin(a) * .75 + .3, 2.55, Math.cos(a) * .75, .28, .10, 1.2, a);
-      frond.rotation.x = .18;
-    }
+    for(let i=0;i<8;i++){const a=i*TAU/8;put(g,frondGeometry,palmMats[i%2],.28,2.50,0,.8+i%3*.13,1,.88+i%3*.08,a);}
     put(g, stone, mats.bark, .23, 2.42, .16, .15, .16, .15);
   } else {
     put(g, cylinder, mats.bark, 0, .9, 0, .12, 1.9, .12);
@@ -144,7 +152,17 @@ function cottage(parent, x, y, z, angle, accent = mats.roof, scale = 1) {
   }
   put(g, box, mats.paleStone, .65, 2.38, -.4, .3, .82, .3);
   put(g, box, mats.dark, .65, 2.80, -.4, .37, .1, .37);
-  put(g, box, mats.deck, 0, .1, 1.10, .8, .15, .5);
+  put(g,box,mats.deck,0,.1,1.10,.8,.15,.5);
+  for(const sign of [-1,1]){
+    put(g,box,mats.timber,sign*.91,1.75,0,.13,.14,1.7);
+    put(g,box,mats.bark,sign*1.06,1.06,-.22,.06,1.54,.12);
+    put(g,box,mats.window,sign*1.07,1.17,.23,.04,.42,.45);
+  }
+  for(const z of [-.78,.78])put(g,box,mats.timber,0,1.72,z,2.19,.12,.12);
+  for(let i=0;i<5;i++)for(const sign of [-1,1]){
+    const x=sign*(.20+i*.18),y=2.74-Math.abs(x)*.69;
+    put(g,box,accent,x,y,0,.034,.045,2.03);
+  }
 }
 
 function lighthouse(parent, x, y, z) {
@@ -247,6 +265,17 @@ function waterfall(staticParent, animatedParent, island) {
   return { sheet, pool, flow };
 }
 
+// Small deterministic detail map shared by all island meshes.
+function terrainTexture(){
+  const size=128,bytes=new Uint8Array(size*size*4),rand=seeded(912);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4,shade=Math.round(218+20*rand()+8*Math.sin(x*Math.PI/8)*Math.cos(y*Math.PI/16));
+    bytes[i]=bytes[i+1]=bytes[i+2]=shade;bytes[i+3]=255;
+  }
+  const t=new T.DataTexture(bytes,size,size,T.RGBAFormat);
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;
+  t.generateMipmaps=true;t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t;
+}
 export function createWorld(scene) {
   const staticSource = new T.Group();
   const root = new T.Group();
@@ -254,7 +283,7 @@ export function createWorld(scene) {
   scene.add(root);
   const obstacles = [], rotors = [];
   let falls = null;
-  const terrainMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true });
+  const terrainMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,map:terrainTexture(),flatShading:false});
 
   for (const island of ISLANDS) {
     const rand = seeded(island.seed);
@@ -282,12 +311,28 @@ export function createWorld(scene) {
       put(g, stone, i % 3 ? mats.stone : mats.paleStone, x, surface(island, x, z) + .12, z,
         .45 + rand() * .7, .35 + rand() * .65, .4 + rand() * .65, rand() * TAU);
     }
+    for(let i=0;i<17;i++){
+      const a=rand()*TAU,rr=coastlineRadius(island,a)*(.58+rand()*.22);
+      const x=Math.cos(a)*rr,z=Math.sin(a)*rr;
+      if(settlement&&z>0&&Math.abs(x)<island.r*.55)continue;
+      put(g,leaf,i%2?mats.deepGreen:mats.lightGreen,x,surface(island,x,z)+.13,z,.25+rand()*.25,.24+rand()*.32,.25+rand()*.22,rand()*TAU);
+    }
+    if([1,4,6].includes(island.seed))for(let i=0;i<5;i++){
+      const a=-1.65+i*.28+island.seed*.38,rr=island.r*.56,x=Math.cos(a)*rr,z=Math.sin(a)*rr;
+      put(g,stone,i%2?mats.stone:mats.paleStone,x,surface(island,x,z)+.33,z,.8+rand()*.65,1.05+rand()*1.1,.72+rand()*.55,rand()*TAU);
+    }
     if (settlement) {
       cottage(g, -island.r * .28, surface(island, -island.r * .28, 1), 1, .1, mats.roof, .82);
       cottage(g, island.r * .25, surface(island, island.r * .25, 1.3), 1.3, -.35, mats.teal, .73);
       const path = put(g, box, mats.deck, 0, surface(island, 0, island.r * .45) + .04, island.r * .45, .7, .09, island.r * .45);
       path.rotation.x = .28;
-      jetty(g, island, obstacles);
+      for(let i=0;i<3;i++){
+        const x=-1.2-i*.57,z=island.r*.55+.18*i,y=surface(island,x,z);
+        put(g,box,mats.timber,x,y+.24,z,.46,.48,.47,i*.34);put(g,box,mats.dark,x,y+.35,z,.49,.055,.49,i*.34);
+      }
+      for(const x of [1.24,1.82]){const z=island.r*.55,y=surface(island,x,z);put(g,cylinder,mats.bark,x,y+.3,z,.22,.6,.22);
+        for(const h of [.16,.44])put(g,cylinder,mats.dark,x,y+h,z,.235,.055,.235);}
+      jetty(g,island,obstacles);
     }
     if (island.seed === 1) rotors.push(windmill(g, root, island, -.8, -.3));
     if (island.seed === 3 || island.seed === 6) lighthouse(g, -.2, surface(island, -.2, -.8), -.8);

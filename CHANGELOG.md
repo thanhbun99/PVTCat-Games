@@ -1,5 +1,14 @@
 # Lịch sử Hải Trình
 
+## 0.4.0 — 2026-12-25
+
+- Nâng cấp shader nước: sóng nhỏ đa hướng, ánh phản chiếu tập trung, bọt ven bờ và vệt nước tàu địch; hiệu ứng chi tiết giảm theo mức đồ họa.
+- Cải thiện địa hình, chi tiết bề mặt, cây cọ, đá, nhà, hàng hóa ở cảng và chất liệu buồm/thân tàu.
+- Cải thiện tia lửa và khói khi chiến đấu trong giới hạn bộ cấp phát hiệu ứng hiện có.
+- Ngăn chồng lấn tàu sống khi di chuyển và hướng tìm đường của hải tặc.
+- Chuẩn hóa nội dung tiếng Việt, chữ có dấu, nhãn khung cảnh, cài đặt và hướng dẫn.
+- Giữ nhiệm vụ 8 kho báu, 4 tàu địch, hai chế độ chơi và triển khai trang tĩnh.
+
 ## 0.3.0 — 2026-12-25
 
 - Tách HTML một tệp thành các ES modules, giữ cả URL cũ và đường dẫn game riêng.

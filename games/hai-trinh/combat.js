@@ -124,10 +124,11 @@ export function createCombat(scene, {
       emit(position, { count: 23, tint: 0x666d6a, speed: 1.5, rise: 1.8, from: 0.32, to: 1.08, life: 1.7, alpha: 0.52, gravity: 0.1 });
     } else if (kind === 'hit') {
       emit(position, { count: 17, tint: 0xcaa174, speed: 2.4, rise: 2.6, from: 0.16, to: 0.05, life: 0.7, gravity: -5 });
+      emit(position,{count:9,tint:0xffbd63,speed:3.7,rise:2.1,from:.085,to:.015,life:.35,gravity:-7,stretch:2.2});
       emit(position, { count: 8, tint: 0xe7d9bd, speed: 0.8, rise: 1.1, from: 0.2, to: 0.6, life: 0.6, alpha: 0.55, gravity: 0 });
     } else if (kind === 'muzzle') {
       emit(position, { count: 8, tint: 0xffd88f, speed: 1.5, rise: 0.4, from: 0.3, to: 0.02, life: 0.16, gravity: 0 });
-      emit(position, { count: 10, tint: 0xc6c5b7, speed: 0.7, rise: 0.9, from: 0.18, to: 0.6, life: 0.7, alpha: 0.55, gravity: 0.15 });
+      emit(position, { count: 14, tint: 0xb9b6aa, speed: 0.85, rise: 1.1, from: 0.24, to: 0.82, life: 0.95, alpha: 0.58, gravity: 0.15 });
     } else {
       emit(position, { count: 20, tint: 0xc6eee5, speed: 2.4, rise: 3.6, from: 0.12, to: 0.03, life: 0.65, gravity: -9, stretch: 1.9 });
     }

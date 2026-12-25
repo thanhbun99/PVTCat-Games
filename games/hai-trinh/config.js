@@ -1,4 +1,4 @@
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 export const WORLD_LIMIT = 62;
 export const PLAYER_RADIUS = 2.2;
 export const ISLANDS = [
@@ -11,7 +11,7 @@ export const TREASURE_SPAWNS = [
   [39, 8], [13, 13], [-12, 34], [-36, 33],
 ];
 export const WEATHER_LABELS = {
-  dawn: 'Bình minh', day: 'Nắng', sunset: 'Hoàng hôn', night: 'Đêm', storm: 'Giông',
+  dawn: 'Bình minh', day: 'Trời nắng', sunset: 'Hoàng hôn', night: 'Ban đêm', storm: 'Mưa giông',
 };
 export function coastlineRadius(island, angle) {
   return island.r * (1 + .11 * Math.sin(angle * 3 + island.seed)

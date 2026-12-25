@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js';
-import { createUI } from './ui.js?v=0.3.0-r2';
-import { createWorld } from './world.js';
-import { createShip, animateShip } from './ships.js';
-import { createOcean } from './ocean.js?v=0.3.0-r2';
-import { createWeather } from './weather.js';
-import { createCombat } from './combat.js';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.4.0';
+import { createUI } from './ui.js?v=0.4.0';
+import { createWorld } from './world.js?v=0.4.0';
+import { createShip, animateShip } from './ships.js?v=0.4.0';
+import { createOcean } from './ocean.js?v=0.4.0';
+import { createWeather } from './weather.js?v=0.4.0';
+import { createCombat } from './combat.js?v=0.4.0';
 import { createControls } from './controls.js';
 import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js';
+import { createMinimap } from './minimap.js?v=0.4.0';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -57,7 +57,7 @@ export async function bootGame() {
   scene.add(player);
   const enemies = ENEMY_SPAWNS.map(([x, z]) => {
     const ship = createShip({ enemy: true }); scene.add(ship);
-    return { ship, x, z, hp: 3, cooldown: 2, heading: 0, sinking: 0 };
+    return { ship, x, z, hp: 3, cooldown: 2, heading: 0, sinking: 0, speed: 0 };
   });
 
   const chestWood = new T.MeshStandardMaterial({ color: '#765139', roughness: .8 });
@@ -139,7 +139,7 @@ export async function bootGame() {
     heading = Math.PI; rng = seededRandom(94721); combat.clear(); controls.clear();
     player.position.set(0, 0, 0); player.rotation.set(0, heading, 0); player.visible = true;
     for (const enemy of enemies) {
-      enemy.hp = 3; enemy.cooldown = 2 + rng(); enemy.sinking = 0;
+      enemy.hp = 3; enemy.cooldown = 2 + rng(); enemy.sinking = 0; enemy.speed = 0;
       enemy.heading = Math.atan2(-enemy.x, -enemy.z);
       enemy.ship.position.set(enemy.x, 0, enemy.z);
       enemy.ship.rotation.set(0, enemy.heading, 0);
@@ -150,14 +150,14 @@ export async function bootGame() {
   }
   function start(free = false) {
     exploring = free; clearRound(); setMode('play');
-    ui.el('mission-text').textContent = free ? 'Khám phá tự do · tìm kho báu, ngắm quần đảo' : 'Thu thập 8 kho báu · Space để bắn';
+    ui.el('mission-text').textContent = free ? 'Tự do khám phá quần đảo và tìm kho báu' : 'Tìm đủ 8 kho báu · Nhấn phím cách để bắn';
     cameraTarget.set(0, .8, 0); positionCamera(true);
     void unlockAudio();
   }
   function showResult(won) {
     setMode('end');
-    ui.el('end-kicker').textContent = won ? 'MỘT HẢI TRÌNH ĐÁNG NHỚ' : 'HẸN NGÀY RA KHƠI';
-    ui.el('end-title').textContent = won ? 'Kho báu đã về tay!' : 'Tàu đã chìm';
+    ui.el('end-kicker').textContent = won ? 'HẢI TRÌNH HOÀN THÀNH' : 'HẸN NGÀY RA KHƠI';
+    ui.el('end-title').textContent = won ? 'Đã tìm đủ kho báu!' : 'Tàu đã chìm';
     ui.el('end-text').textContent = `${score}/8 kho báu · ${points} điểm · ${Math.floor(simTime / 60)} phút ${Math.floor(simTime % 60)} giây`;
     ui.el('resume').textContent = 'Chơi lại';
     ui.el('pause-settings').hidden = true; ui.el('pause-help').hidden = true;
@@ -166,9 +166,9 @@ export async function bootGame() {
   function togglePause() {
     if (mode === 'play') {
       setMode('pause');
-      ui.el('end-kicker').textContent = 'THẢ NEO MỘT CHÚT';
+      ui.el('end-kicker').textContent = 'TẠM DỪNG HẢI TRÌNH';
       ui.el('end-title').textContent = 'Tạm dừng';
-      ui.el('end-text').textContent = 'Hải trình vẫn ở đây, chờ bạn trở lại.';
+      ui.el('end-text').textContent = 'Bạn có thể đổi cài đặt hoặc tiếp tục chuyến đi.';
       ui.el('resume').textContent = 'Tiếp tục';
       ui.el('pause-settings').hidden = false; ui.el('pause-help').hidden = false;
       ui.el('resume').focus();
@@ -196,18 +196,30 @@ export async function bootGame() {
     button.addEventListener('click', async () => {
       const desired = !settings.sound;
       try { await audio.setEnabled(desired); settings.sound = desired; ui.sound(desired); saveSettings(); }
-      catch { ui.toast('Trình duyệt chưa cho phép phát âm thanh.'); }
+      catch { ui.toast('Không bật được âm thanh. Hãy thử lại.'); }
     });
   }
 
+  // Terrain and live vessels use separate contact tests.
+  function canMove(object,x,z,radius){
+    if(blocked(x,z,radius))return false;
+    const minDistance=radius+PLAYER_RADIUS+.25;
+    function clearOf(other){
+      if(other===object||!other.visible)return true;
+      const before=Math.hypot(object.position.x-other.position.x,object.position.z-other.position.z);
+      const after=Math.hypot(x-other.position.x,z-other.position.z);
+      return after>=minDistance||(before<minDistance&&after>before+1e-6);
+    }
+    return clearOf(player)&&enemies.every(e=>e.hp<=0||clearOf(e.ship));
+  }
   function tryMove(object, direction, distance, radius) {
     const dx = Math.sin(direction) * distance, dz = Math.cos(direction) * distance;
     const x = object.position.x + dx, z = object.position.z + dz;
-    if (!blocked(x, z, radius)) { object.position.x = x; object.position.z = z; return true; }
+    if (canMove(object, x, z, radius)) { object.position.x = x; object.position.z = z; return true; }
     // Sliding parallel to a coast avoids the old repeated bounce/sticking.
     let moved = false;
-    if (!blocked(x, object.position.z, radius)) { object.position.x = x; moved = true; }
-    if (!blocked(object.position.x, z, radius)) { object.position.z = z; moved = true; }
+    if (canMove(object, x, object.position.z, radius)) { object.position.x = x; moved = true; }
+    if (canMove(object, object.position.x, z, radius)) { object.position.z = z; moved = true; }
     return moved;
   }
   function updateEnemies(dt) {
@@ -221,6 +233,7 @@ export async function bootGame() {
         }
         continue;
       }
+      enemy.speed=0;
       if (exploring) continue;
       const p = enemy.ship.position;
       const distance = Math.hypot(player.position.x - p.x, player.position.z - p.z);
@@ -231,18 +244,20 @@ export async function bootGame() {
           // Prefer the nearest open direction when an island blocks pursuit.
           for (const offset of [0, .55, -.55, 1.1, -1.1, 1.75, -1.75, Math.PI]) {
             const candidate = aim + offset;
-            if (!blocked(p.x + Math.sin(candidate) * 4, p.z + Math.cos(candidate) * 4, PLAYER_RADIUS)) { wanted = candidate; break; }
+            if (canMove(enemy.ship, p.x + Math.sin(candidate) * 4, p.z + Math.cos(candidate) * 4, PLAYER_RADIUS)) { wanted = candidate; break; }
           }
         }
         enemy.heading += clamp(angleDelta(wanted, enemy.heading), -dt * 1.1, dt * 1.1);
+        const prevX=p.x, prevZ=p.z;
         if (distance > 7) tryMove(enemy.ship, enemy.heading, 3.1 * dt, PLAYER_RADIUS);
+        enemy.speed=dt>0?Math.hypot(p.x-prevX,p.z-prevZ)/dt:0;
         enemy.cooldown -= dt;
         if (distance < 20 && enemy.cooldown <= 0 && Math.abs(angleDelta(aim, enemy.heading)) < .22) {
           combat.fire(enemy.ship, enemy.heading, true); enemy.cooldown = 2.7 + rng();
         }
       }
       enemy.ship.rotation.y = enemy.heading;
-      animateShip(enemy.ship, time + enemy.x, distance < 38 ? 3.1 : 0, weather.roughness, 0);
+      animateShip(enemy.ship, time + enemy.x, enemy.speed, weather.roughness, 0);
     }
   }
   function simulate(dt) {
@@ -261,7 +276,7 @@ export async function bootGame() {
         t.collected = true; t.object.visible = false; score++; points += 100;
         combat.burst(t.position, 'treasure'); audio.play('treasure'); ui.stats(score, hp, points);
         ui.toast(`+100 · Kho báu ${score}/8`);
-        if (exploring && score === 8) ui.el('mission-text').textContent = 'Đã tìm đủ 8 kho báu · tiếp tục khám phá tự do';
+        if (exploring && score === 8) ui.el('mission-text').textContent = 'Đã tìm đủ 8 kho báu · Bạn có thể tiếp tục khám phá';
       }
     }
     updateEnemies(dt);
@@ -295,7 +310,7 @@ export async function bootGame() {
     event.preventDefault();
     if (mode === 'play') togglePause();
     stopped = true; cancelAnimationFrame(requestId);
-    ui.toast('Đồ họa đã tạm ngắt. Hãy tải lại trang để tiếp tục.');
+    ui.toast('Kết nối đồ họa bị gián đoạn. Hãy tải lại trang để tiếp tục.');
   });
 
   // Keep the game clock honest at low FPS using bounded fixed simulation steps.
@@ -316,7 +331,7 @@ export async function bootGame() {
       if (animating) {
         world.update(visualDt, time);
         weather.update(visualDt, time, player.position);
-        ocean.update(visualDt, time, player, mode === 'play' ? speed : 0);
+        ocean.update(visualDt,time,player,mode==='play'?speed:0,mode==='play'&&!exploring?enemies:[]);
         for (const t of treasures) if (!t.collected) {
           t.position.y = .65 + Math.sin(time * 1.8 + t.index) * .1;
           t.object.rotation.y = time * .24 + t.index;
@@ -343,7 +358,7 @@ export async function bootGame() {
     } catch (error) {
       stopped = true; controls.setActive(false); audio.setActive(false);
       console.error('[Hải Trình] Render failed', error);
-      ui.showMode('menu'); ui.error('Không thể tiếp tục hiển thị. Hãy tải lại trang; nếu lỗi lặp lại, chọn đồ họa Thấp.');
+      ui.showMode('menu'); ui.error('Không thể tiếp tục dựng hình. Hãy tải lại trang và thử mức đồ họa Thấp.');
       ui.el('play').disabled = ui.el('explore').disabled = true;
     }
   }
