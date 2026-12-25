@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { WaterMesh } from 'three/addons/objects/WaterMesh.js';
 import { positionGeometry,positionWorld,uniform,vec2,vec3,float,dot,sin,cos,mix,smoothstep,abs,clamp,texture,normalize,cameraPosition } from 'three/tsl';
-import { COASTS,coastRadius,waterNormals } from './environment.js?v=0.7.0';
+import { COASTS,coastRadius,waterNormals,foamNoise } from './environment.js?v=0.8.0';
 
 // Directions live in the water plane: world x,z = local x,-y.
 // The same wave constants drive GPU displacement and approximate CPU buoyancy.
@@ -39,8 +39,9 @@ function geometry(n){
   p.needsUpdate=true;g.computeBoundingSphere();return g;
 }
 export function createOcean(scene){
-  const clock=uniform(0),strength=uniform(SEA_LEVELS.normal),detail=uniform(.65),shore=makeShore();
-  const water=new WaterMesh(geometry(192),{waterNormals:waterNormals(),sunDirection:new T.Vector3(),sunColor:0xffffff,waterColor:0x146370,distortionScale:1.4,size:4.7,resolutionScale:.5});
+  const clock=uniform(0),strength=uniform(SEA_LEVELS.normal),detail=uniform(.65),shore=makeShore(),noise=foamNoise();
+  const haze=uniform(new T.Color('#7699a2'));
+  const water=new WaterMesh(geometry(192),{waterNormals:waterNormals(),sunDirection:new T.Vector3(),sunColor:0xffffff,waterColor:0x146370,distortionScale:.7,size:2.8,resolutionScale:.5});
   water.rotation.x=-Math.PI/2;water.frustumCulled=false;scene.add(water);
   const p=positionGeometry.xy;
   let displacement=vec3(0,0,0);
@@ -57,17 +58,29 @@ export function createOcean(scene){
   const uv=positionWorld.xz.mul(1/360).add(.5),encoded=texture(shore,uv).rg;
   const distance=dot(encoded,vec2(65280/65535,255/65535)).mul(16).sub(4);
   const shallow=float(1).sub(smoothstep(.15,10,distance));
-  const breakup=sin(positionWorld.x.mul(4.7).add(positionWorld.z.mul(2.9)).add(clock.mul(1.7))).mul(.5).add(.5);
-  const pulse=sin(clock.mul(1.7).add(positionWorld.x.mul(.12)).add(positionWorld.z.mul(.20))).mul(.23);
-  const coastFoam=float(1).sub(smoothstep(.10,.65,abs(distance.sub(.45).add(pulse)))).mul(smoothstep(.05,.46,breakup)).mul(smoothstep(-.4,.15,distance));
-  const crest=smoothstep(.22,.40,positionWorld.y.div(strength.add(.15))).mul(smoothstep(.4,.96,breakup)).mul(detail).mul(.45);
-  const nearColor=mix(water.waterColor.mul(1.20),vec3(.11,.29,.23),shallow.mul(.75));
+  const coord=positionWorld.xz;
+  // Two independent spatial scales and motion directions break up foam.
+  const n1=texture(noise,coord.mul(.052).add(vec2(clock.mul(.009),clock.mul(-.005)))).r;
+  const n2=texture(noise,coord.mul(.173).add(vec2(clock.mul(-.016),clock.mul(.013)))).g;
+  const breakup=n1.mul(.66).add(n2.mul(.34));
+  const pulse=n1.sub(.5).mul(.85).add(sin(clock.mul(1.2)).mul(.12));
+  const coastBand=float(1).sub(smoothstep(.07,.82,abs(distance.sub(.52).add(pulse))));
+  const coastFoam=coastBand.mul(smoothstep(.33,.69,breakup)).mul(smoothstep(-.35,.14,distance));
+  const viewDist=cameraPosition.sub(positionWorld).length();
+  const foamFade=float(1).sub(smoothstep(35,100,viewDist));
+  const crest=smoothstep(.32,.55,positionWorld.y.div(strength.add(.15))).mul(smoothstep(.50,.73,breakup)).mul(detail).mul(foamFade).mul(.36);
+  const nearColor=mix(water.waterColor.mul(1.55),vec3(.055,.24,.20),shallow.mul(.76));
   const angle=normalize(cameraPosition.sub(positionWorld)).y;
-  const base=mix(reflectColor.rgb,nearColor,clamp(shallow.mul(.47).add(smoothstep(.08,.8,angle).mul(.13)),0,.70));
-  water.material.colorNode=mix(base,vec3(.77,.85,.82),clamp(coastFoam.mul(.84).add(crest),0,.87));
+  // Cap mirror dominance at all angles. Fade fine detail at the horizon.
+  const blend=clamp(float(.31).add(shallow.mul(.30)).add(smoothstep(.03,.85,angle).mul(.23)),.31,.84);
+  const base=mix(reflectColor.rgb,nearColor,blend);
+  const foam=clamp(coastFoam.mul(.66).add(crest),0,.68);
+  const waterColor=mix(base,vec3(.62,.73,.68),foam);
+  water.material.colorNode=mix(waterColor,haze,smoothstep(88,230,viewDist).mul(.88));
   let amount=SEA_LEVELS.normal,q='medium';
   return {water,
     update(t){clock.value=t;},
+    setHaze(color){haze.value.set(color);},
     setWaves(mode){amount=SEA_LEVELS[mode]??SEA_LEVELS.normal;strength.value=amount;},
     height(x,z,t){return waveAt(x,z,t,amount);},
     setQuality(level){if(q===level)return;q=level;const old=water.geometry;water.geometry=geometry(level==='high'?256:level==='low'?112:192);old.dispose();detail.value=level==='high'?1:level==='medium'?.65:.25;water.resolutionScale=level==='high'?.7:level==='low'?.25:.5;},

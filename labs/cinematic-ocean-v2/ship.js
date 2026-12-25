@@ -1,6 +1,6 @@
 // Isolated r188 model derived from Hải Trình 0.5.0, with procedural PBR maps.
 import * as T from 'three/webgpu';
-import { surfaceSet } from './surfaces.js?v=0.7.0';
+import { surfaceSet } from './surfaces.js?v=0.8.0';
 
 // Models share their fixed hull, rigging and deck meshes. Only sail/flag vertices
 // and the visual child move; navigation always owns the ship root and heading.
@@ -27,8 +27,8 @@ function jibGeometry(){
 const jib=jibGeometry();
 const material = (color, options = {}) => new T.MeshStandardMaterial({ color, roughness: .8, ...options });
 const materials = {
-  hull: material(0xf2d5a5, { ...timberMaps }),
-  deck: material(0xffe6bb, { ...timberMaps, roughness: .94 }),
+  hull: material(0xdac5a5, { ...timberMaps, normalScale:new T.Vector2(.55,.55) }),
+  deck: material(0xe4cfae, { ...timberMaps, roughness: .94,normalScale:new T.Vector2(.55,.55) }),
   timber: material(0x875b36), dark: material(0x283637, { metalness: .22 }),
   rope: material(0x72583d), brass: material(0xd0a75c, { metalness: .18, roughness: .53 }),
   teal: material(0x397e78), red: material(0x934d43),
@@ -36,6 +36,12 @@ const materials = {
   enemySail: material(0xb65b46,{side:T.DoubleSide,...clothMaps,roughness:1}),
   window: material(0xf0c86c, { emissive: 0xffc778, emissiveIntensity: .32, roughness: .3 }),
 };
+
+export function usePhotoWood(maps){
+  if(!maps)return false;
+  for(const mat of [materials.hull,materials.deck]){Object.assign(mat,maps);mat.color.set(0xffffff);mat.roughness=1;mat.needsUpdate=true;}
+  return true;
+}
 
 function mesh(parent, geometry, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
   const o = new T.Mesh(geometry, mat);

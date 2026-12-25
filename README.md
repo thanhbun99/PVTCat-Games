@@ -1,8 +1,14 @@
 # PVTCat Games
 
-## Phòng thử đồ họa 0.7.0
+## Phòng thử đồ họa 0.8.0
 
-- [Biển Gió Nam 0.7.0](https://thanhbun99.github.io/PVTCat-Games/labs/cinematic-ocean-v2/): sóng Gerstner 4 thành phần trên GPU, thân tàu bám sóng xấp xỉ, bọt ven bờ và đỉnh sóng, phản chiếu phẳng, vật liệu PBR tạo bằng mã (màu, normal, roughness), địa hình và thực vật cải tiến.
+- [Biển Gió Nam 0.8.0](https://thanhbun99.github.io/PVTCat-Games/labs/cinematic-ocean-v2/): giảm cường độ ánh sáng môi trường, cân bằng phơi sáng, nhiễu đa lớp thay họa tiết sin lặp, giảm phản chiếu và mờ chi tiết xa, cải thiện màu thực vật, địa hình và camera.
+- Vật liệu ảnh chụp CC0 1K: [Wood Planks](https://polyhaven.com/a/wood_planks) (Amal Kumar), [Rock 01](https://polyhaven.com/a/rock_01) (Rob Tuytel). Tải trực tiếp 3 map mỗi bộ từ máy chủ Poly Haven, không gọi API; có giới hạn chờ 8 giây và vật liệu dự phòng. Chọn “Tạo bằng mã” để không tải ảnh ngoài. Chưa tự lưu tài nguyên vào repo; chưa kiểm thử CORS và GPU thực tế. Mô hình tàu vẫn là hình học tự tạo; chưa có GLB chân thực.
+- Giữ WebGPU/TSL r188, WebGL2 đối chiếu, 3 mức sóng/đồ họa và benchmark. Bản 0.5.0, 0.6.0 giữ nguyên. 0.7.0 giữ tại commit 8bb498503f198f6116bb5a87a1668fde2a7d38cc.
+
+### Lịch sử 0.7.0
+
+- Biển Gió Nam 0.7.0 (bản lưu Git): sóng Gerstner 4 thành phần trên GPU, thân tàu bám sóng xấp xỉ, bọt ven bờ và đỉnh sóng, phản chiếu phẳng, vật liệu PBR tạo bằng mã (màu, normal, roughness), địa hình và thực vật cải tiến.
 - 3 mức sóng, 3 mức đồ họa, đo 10 giây và so sánh WebGPU/WebGL2. 0.6.0 vẫn có đường dẫn riêng. Chưa tích hợp gameplay hoặc mô hình GLB thật, chưa kiểm thử shader/FPS trên GPU thực.
 - Không thêm thư viện hay tài nguyên ngoại vi ngoài Three.js r188; tất cả texture mới được tạo tại chỗ.
 

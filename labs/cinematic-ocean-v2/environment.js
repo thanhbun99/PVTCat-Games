@@ -1,37 +1,61 @@
 import * as T from 'three/webgpu';
-import { surfaceSet } from './surfaces.js?v=0.7.0';
+import { surfaceSet } from './surfaces.js?v=0.8.0';
 
-// Deterministic generated normal map, no external art downloads.
+// Periodic, non-directional multi-octave value noise. All layers are baked
+// once, with smooth gradients, rather than a few repeating sine stripes.
+function noiseField(n,seed){
+  let state=seed>>>0;
+  const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+  const layers=[4,8,16,32,64].map((s,i)=>({s,a:Float32Array.from({length:s*s},random),w:[.34,.27,.20,.13,.06][i]}));
+  function sample(l,x,y){
+    const fx=x*l.s/n,fy=y*l.s/n,ix=Math.floor(fx),iy=Math.floor(fy),u=fx-ix,v=fy-iy;
+    const a=u*u*(3-2*u),b=v*v*(3-2*v);
+    const at=(i,j)=>l.a[((j%l.s+l.s)%l.s)*l.s+(i%l.s+l.s)%l.s];
+    return ((at(ix,iy)*(1-a)+at(ix+1,iy)*a)*(1-b)+(at(ix,iy+1)*(1-a)+at(ix+1,iy+1)*a)*b)*l.w;
+  }
+  const values=new Float32Array(n*n);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)values[y*n+x]=layers.reduce((v,l)=>v+sample(l,x,y),0);
+  return values;
+}
+function dataTexture(bytes,n){
+  const t=new T.DataTexture(bytes,n,n,T.RGBAFormat,T.UnsignedByteType);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=T.NoColorSpace;t.needsUpdate=true;return t;
+}
 export function waterNormals(){
-  const n=256,bytes=new Uint8Array(n*n*4),tau=Math.PI*2;
-  const waves=[[5,3,.22,.1],[-3,7,.17,1.3],[11,8,.09,2.1],[-13,5,.075,4.0],[23,17,.035,3.0],[37,-11,.018,1.5],[1,2,.25,2.8]];
+  const n=256,field=noiseField(n,6519),bytes=new Uint8Array(n*n*4);
+  const at=(x,y)=>field[((y+n)%n)*n+(x+n)%n];
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    let dx=0,dy=0;
-    for(const [a,b,h,p] of waves){const c=Math.cos(tau*(a*x+b*y)/n+p)*h;const l=Math.hypot(a,b);dx+=c*a/l;dy+=c*b/l;}
-    const inv=1/Math.hypot(dx,dy,1),i=(y*n+x)*4;
+    const dx=(at(x-1,y)-at(x+1,y))*7.5,dy=(at(x,y-1)-at(x,y+1))*7.5,inv=1/Math.hypot(dx,dy,1),i=(y*n+x)*4;
     bytes[i]=Math.round(127.5*(1+dx*inv));bytes[i+1]=Math.round(127.5*(1+dy*inv));bytes[i+2]=Math.round(127.5*(1+inv));bytes[i+3]=255;
   }
-  const t=new T.DataTexture(bytes,n,n,T.RGBAFormat,T.UnsignedByteType);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=T.NoColorSpace;t.needsUpdate=true;return t;
+  return dataTexture(bytes,n);
+}
+export function foamNoise(){
+  const n=256,a=noiseField(n,8821),b=noiseField(n,1917),bytes=new Uint8Array(n*n*4);
+  for(let i=0;i<n*n;i++){bytes[4*i]=Math.round(a[i]*255);bytes[4*i+1]=Math.round(b[i]*255);bytes[4*i+2]=Math.round(Math.abs(a[i]-b[i])*255);bytes[4*i+3]=255;}
+  return dataTexture(bytes,n);
 }
 const tau=Math.PI*2;
 function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
-const green=new T.Color('#3e6941'),light=new T.Color('#82955a'),sand=new T.Color('#dac59b'),rock=new T.Color('#757a72');
+const green=new T.Color('#345b36'),light=new T.Color('#627b47'),sand=new T.Color('#c7af86'),rock=new T.Color('#676c62');
 export const COASTS=[[-34,-26,20,12],[30,-47,24,17],[-70,-66,18,10],[76,-83,30,20],[-110,-115,34,21],[14,-145,27,16],[125,-145,38,25]];
 export const coastRadius=(r,seed,a)=>r*(1+.10*Math.sin(3*a+seed)+.08*Math.sin(5*a-seed*.6)+.035*Math.sin(9*a+seed));
 function land(r,h,seed){
   const n=104,m=36,v=[],colors=[],uv=[],idx=[];
   const profile=a=>coastRadius(r,seed,a);
   const elevation=(q,a)=>{
-    const inland=Math.max(0,1-q),beach=T.MathUtils.smoothstep(q,.70,.99);
-    const mountain=Math.pow(inland,.76)*h*(.83+.24*Math.cos(2*a+seed)+.17*Math.sin(5*a-seed)*q);
-    const ridge=(.45*Math.sin(q*29+a*7)+.21*Math.sin(q*46-a*11))*Math.sin(Math.PI*q);
-    return -.22+(mountain+ridge)*(1-beach*.82);
+    const inland=Math.max(0,1-q),beach=T.MathUtils.smoothstep(q,.71,.99);
+    const crown=T.MathUtils.smoothstep(q,0,.30);
+    const ridge=(.7*Math.sin(q*21+a*5)+.28*Math.sin(q*37-a*11))*Math.sin(Math.PI*q);
+    const shoulders=.82+.17*Math.cos(2*a+seed)*crown+.13*Math.sin(5*a-seed)*q;
+    const mountain=Math.pow(Math.max(0,1-q*q),1.25)*h*shoulders;
+    return -.27+(mountain+ridge)*(1-beach*.87)*T.MathUtils.smoothstep(inland,0,.13);
   };
   for(let j=0;j<=m;j++)for(let i=0;i<n;i++){
     const q=.003+(1.025-.003)*j/m,a=tau*i/n,rr=q*profile(a),y=elevation(q,a);
     v.push(Math.cos(a)*rr,y,Math.sin(a)*rr);uv.push(Math.cos(a)*rr*.23,Math.sin(a)*rr*.23);
     const blend=T.MathUtils.smoothstep(q,.70,.95),cliff=T.MathUtils.smoothstep(Math.sin(a*3+seed+.4*Math.sin(q*14))*.5+.5,.48,.86)*(1-T.MathUtils.smoothstep(q,.69,.89));
-    const c=green.clone().lerp(light,.35+.32*Math.sin(a*4+q*19)).lerp(rock,cliff*.9).lerp(sand,blend);
+    const patch=.45+.25*Math.sin(a*4+q*19)+.17*Math.cos(a*7-q*23);
+    const c=green.clone().lerp(light,patch).lerp(rock,cliff*.75).lerp(sand,blend);
     c.multiplyScalar(.94+.09*Math.sin(i*3.1+j*2.7));colors.push(c.r,c.g,c.b);
   }
   for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=j*n+i,b=j*n+(i+1)%n,c=a+n,d=b+n;idx.push(a,b,c,b,d,c);}
@@ -40,10 +64,10 @@ function land(r,h,seed){
 }
 export function createCoast(scene){
   const root=new T.Group();scene.add(root);
-  const landMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,...surfaceSet('ground'),normalScale:new T.Vector2(.65,.65)});
+  const landMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,...surfaceSet('ground'),normalScale:new T.Vector2(.32,.32)});
   const foliage=new T.MeshStandardMaterial({color:'#487c40',roughness:1});
   const bark=new T.MeshStandardMaterial({color:'#785c3d',roughness:.9});
-  const stoneMat=new T.MeshStandardMaterial({color:'#80827a',roughness:.94});
+  const stoneMat=new T.MeshStandardMaterial({color:'#777c72',roughness:.94,normalScale:new T.Vector2(.55,.55)});
   const leaves=[],leafColors=[],trunks=[],rocks=[],palms=[],far=new T.Group();root.add(far);
   const set=COASTS;
   const dummy=new T.Object3D();
@@ -62,7 +86,7 @@ export function createCoast(scene){
         const a2=k*2.39+random()*.45;
         dummy.position.set(px+Math.cos(a2)*height*.26,y+height*(.90+k*.09),pz+Math.sin(a2)*height*.26);
         dummy.scale.set(height*(.32+.13*random()),height*(.31+.12*random()),height*(.32+.12*random()));dummy.rotation.set(0,random()*tau,.2);dummy.updateMatrix();leaves.push(dummy.matrix.clone());
-        leafColors.push(new T.Color().setHSL(.23+random()*.08,.42+random()*.16,.28+random()*.13));
+        leafColors.push(new T.Color().setHSL(.24+random()*.075,.35+random()*.19,.28+random()*.12,T.SRGBColorSpace));
       }
     }
     for(let i=0;i<25;i++){
@@ -76,7 +100,10 @@ export function createCoast(scene){
   crown.computeVertexNormals();
   const forest=batch(crown,new T.MeshStandardMaterial({color:0xffffff,roughness:.98}),leaves);
   leafColors.forEach((c,i)=>forest.setColorAt(i,c));forest.instanceColor.needsUpdate=true;
-  const wood=batch(new T.CylinderGeometry(.7,1,1,7),bark,trunks),boulders=batch(new T.DodecahedronGeometry(1,1),stoneMat,rocks);
+  const stoneGeo=new T.DodecahedronGeometry(1,1),sp=stoneGeo.attributes.position;
+  for(let i=0;i<sp.count;i++){const x=sp.getX(i),y=sp.getY(i),z=sp.getZ(i),k=1+.14*Math.sin(x*11+y*7-z*5)+.09*Math.cos(z*17+x*9);sp.setXYZ(i,x*k,y*k,z*k);}
+  sp.needsUpdate=true;stoneGeo.computeVertexNormals();
+  const wood=batch(new T.CylinderGeometry(.7,1,1,7),bark,trunks),boulders=batch(stoneGeo,stoneMat,rocks);
   const palmRoot=new T.Group();root.add(palmRoot);
   const palmStem=new T.CylinderGeometry(.075,.13,2.8,8).translate(0,1.4,0);
   const palmLeaf=(()=>{
@@ -88,7 +115,7 @@ export function createCoast(scene){
   const palmTrunks=batch(palmStem,bark,palms),fronds=[];
   const spin=new T.Matrix4();for(const matrix of palms)for(let i=0;i<8;i++){spin.makeRotationY(i*tau/8);fronds.push(matrix.clone().multiply(spin));}
   const palmCanopy=batch(palmLeaf,new T.MeshStandardMaterial({color:0x5b8943,roughness:1,side:T.DoubleSide}),fronds);
-  return {setQuality(q){
+  return {usePhotoRock(maps){if(!maps)return false;Object.assign(stoneMat,maps);stoneMat.color.set(0xffffff);stoneMat.roughness=1;stoneMat.needsUpdate=true;return true;},setQuality(q){
     const ratio=q==='low'?.45:q==='medium'?.76:1;
     forest.count=Math.floor(leaves.length*ratio/4)*4;wood.count=Math.floor(trunks.length*ratio);boulders.count=Math.floor(rocks.length*(q==='low'?.6:1));palmTrunks.count=Math.floor(palms.length*ratio);palmCanopy.count=palmTrunks.count*8;far.visible=q!=='low';
   }};

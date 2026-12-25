@@ -2,21 +2,21 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Hải Trình • Phòng thử WebGPU</title>
 <link rel="icon" href="../../shared/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=0.7.0">
+<link rel="stylesheet" href="./style.css?v=0.8.0">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
 </head><body>
 <div id="scene" aria-label="Cảnh biển thử nghiệm WebGPU"></div>
 <div class="shade"></div>
-<header><div class="brand">PVTCAT / GAMES <span>THỬ NGHIỆM 0.7.0</span></div><a href="../../">Về Hải Trình 0.5.0</a></header>
-<aside id="panel"><div class="eyebrow">PHÒNG THỬ ĐỒ HỌA</div><h1>Biển Gió Nam</h1><p class="intro">Sóng biển 3D, bọt sóng, vách đá và vật liệu có độ nhám, vân bề mặt.</p>
+<header><div class="brand">PVTCAT / GAMES <span>THỬ NGHIỆM 0.8.0</span></div><a href="../../">Về Hải Trình 0.5.0</a></header>
+<aside id="panel"><div class="eyebrow">PHÒNG THỬ ĐỒ HỌA</div><h1>Biển Gió Nam</h1><p class="intro">Sóng biển tự nhiên hơn, ánh sáng cân bằng và vật liệu từ ảnh chụp thực tế.</p>
 <div id="status" role="status">Đang khởi tạo bộ dựng hình…</div>
 <div class="stats"><div><small>Bộ dựng hình</small><strong id="backend">—</strong></div><div><small>Khung hình/giây</small><strong id="fps">—</strong></div></div>
 <div class="settings"><label>Chất lượng<select id="quality" disabled><option value="low">Thấp</option><option value="medium" selected>Cân bằng</option><option value="high">Cao</option></select></label>
 <label>Khung cảnh<select id="weather" disabled><option value="golden">Hoàng hôn</option><option value="day" selected>Ban ngày</option><option value="cloudy">Nhiều mây</option></select></label>
-<label>Mức sóng<select id="waves" disabled><option value="calm">Êm</option><option value="normal" selected>Vừa</option><option value="rough">Mạnh</option></select></label><label>Nền đồ họa<select id="api"><option value="auto">Tự động</option><option value="webgl">WebGL2</option></select></label></div>
+<label>Mức sóng<select id="waves" disabled><option value="calm">Êm</option><option value="normal" selected>Vừa</option><option value="rough">Mạnh</option></select></label><label>Vật liệu<select id="assets"><option value="photo" selected>Ảnh chụp (CC0)</option><option value="procedural">Tạo bằng mã</option></select></label><label>Nền đồ họa<select id="api"><option value="auto">Tự động</option><option value="webgl">WebGL2</option></select></label></div>
 <div class="buttons"><button id="bench" disabled>Đo hiệu năng 10 giây</button><button id="orbit" disabled aria-pressed="false">Tự xoay: Tắt</button><button id="reset" disabled>Góc nhìn ban đầu</button></div>
-<div id="result" aria-live="polite"></div><p class="hint">Kéo chuột hoặc vuốt để xoay góc nhìn. Cuộn chuột hoặc chụm hai ngón để thu phóng.</p>
-<p class="hint">Cảnh thử độc lập, chưa có nhiệm vụ chiến đấu. <a href="../cinematic-ocean/">Đối chiếu 0.6.0</a> trong cùng điều kiện.</p></aside>
-<footer>THREE.JS R188 · WEBGPU / TSL · SÓNG GERSTNER · PBR · PHẢN CHIẾU PHẲNG</footer>
-<script type="module">import('./main.js?v=0.7.0').then(m=>m.start()).catch(e=>{console.error(e);document.querySelector('#status').textContent='Không mở được cảnh thử nghiệm. Kiểm tra mạng, trình duyệt và tăng tốc đồ họa; thử chọn WebGL2.';document.querySelector('#api').onchange=e=>{const u=new URL(location.href);u.searchParams.set('api',e.target.value);location.href=u.href;};});</script>
+<div id="asset-status" role="status" class="asset-status">Đang chuẩn bị vật liệu…</div><div id="result" aria-live="polite"></div><p class="hint">Kéo chuột hoặc vuốt để xoay góc nhìn. Cuộn chuột hoặc chụm hai ngón để thu phóng.</p>
+<p class="hint">Cảnh thử độc lập, chưa có nhiệm vụ chiến đấu. <a href="../cinematic-ocean/">Đối chiếu 0.6.0</a> trong cùng điều kiện.</p><p class="hint">Vật liệu ảnh chụp: <a href="https://polyhaven.com/" target="_blank" rel="noopener noreferrer">Poly Haven</a> (CC0). Tự dùng vật liệu dự phòng khi không tải được.</p></aside>
+<footer>THREE.JS R188 · WEBGPU / TSL · SÓNG GERSTNER · PBR · CÂN BẰNG ÁNH SÁNG</footer>
+<script type="module">import('./main.js?v=0.8.0').then(m=>m.start()).catch(e=>{console.error(e);document.querySelector('#status').textContent='Không mở được cảnh thử nghiệm. Kiểm tra mạng, trình duyệt và tăng tốc đồ họa; thử chọn WebGL2.';document.querySelector('#api').onchange=e=>{const u=new URL(location.href);u.searchParams.set('api',e.target.value);location.href=u.href;};});</script>
 </body></html>

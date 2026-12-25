@@ -1,19 +1,22 @@
 import * as T from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
-import { createShip,animateShip } from './ship.js?v=0.7.0';
-import { createCoast } from './environment.js?v=0.7.0';
-import { createOcean } from './ocean.js?v=0.7.0';
+import { createShip,animateShip,usePhotoWood } from './ship.js?v=0.8.0';
+import { createCoast } from './environment.js?v=0.8.0';
+import { createOcean } from './ocean.js?v=0.8.0';
+import { loadPhotoAssets } from './photo-assets.js?v=0.8.0';
 
 const $=id=>document.getElementById(id);
 const PRESETS={
-  golden:{elevation:10,azimuth:-55,exposure:.40,sun:0xffd5a1,water:0x1b5261,cloud:.42,density:.48,light:3.1,fill:1.8,fog:0xaeb4a4},
-  day:{elevation:43,azimuth:-60,exposure:.59,sun:0xfff0d7,water:0x156c79,cloud:.35,density:.42,light:3.2,fill:2.1,fog:0xadcbd0},
-  cloudy:{elevation:23,azimuth:-65,exposure:.32,sun:0xd9e4e6,water:0x294e58,cloud:.76,density:.72,light:1.0,fill:2.4,fog:0x91a7ad}
+  golden:{elevation:10,azimuth:-55,exposure:.34,sun:0xffd5a1,water:0x155360,cloud:.42,density:.48,light:2.1,fill:.75,env:.22,fog:0x9ca49a},
+  day:{elevation:43,azimuth:-60,exposure:.31,sun:0xfff0d7,water:0x176f82,cloud:.35,density:.42,light:2.0,fill:.82,env:.16,fog:0x9fbfc5},
+  cloudy:{elevation:23,azimuth:-65,exposure:.30,sun:0xd9e4e6,water:0x294e58,cloud:.76,density:.72,light:.85,fill:1.1,env:.20,fog:0x91a7ad}
 };
 export async function start(){
   const query=new URLSearchParams(location.search),forceWebGL=query.get('api')==='webgl';
   $('api').value=forceWebGL?'webgl':'auto';
+  $('assets').value=query.get('assets')==='procedural'?'procedural':'photo';
+  $('assets').onchange=e=>{const u=new URL(location.href);u.searchParams.set('assets',e.target.value);location.href=u.href;};
   $('api').onchange=e=>{const u=new URL(location.href);u.searchParams.set('api',e.target.value);location.href=u.href;};
   $('status').textContent='Đang kiểm tra GPU và trình duyệt…';
   const renderer=new T.WebGPURenderer({antialias:true,forceWebGL,powerPreference:'high-performance'});
@@ -26,7 +29,7 @@ export async function start(){
   $('scene').appendChild(renderer.domElement);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(49,innerWidth/innerHeight,.1,2200);
   const control=new OrbitControls(camera,renderer.domElement);control.enableDamping=true;control.dampingFactor=.075;control.enablePan=false;control.minDistance=9;control.maxDistance=85;control.maxPolarAngle=Math.PI*.475;control.autoRotateSpeed=.35;
-  function reset(){camera.position.set(17,9.5,23);control.target.set(0,2.1,-3);control.update();}
+  function reset(){camera.position.set(11,6.8,16);control.target.set(0,2.8,-1.7);control.update();}
   reset();
   const sky=new SkyMesh();sky.scale.setScalar(1900);scene.add(sky);
   sky.rayleigh.value=2;sky.mieCoefficient.value=.009;sky.mieDirectionalG.value=.8;sky.cloudElevation.value=.45;
@@ -44,7 +47,7 @@ export async function start(){
     sky.sunPosition.value.copy(sunDir);sky.cloudCoverage.value=p.cloud;sky.cloudDensity.value=p.density;
     water.sunDirection.value.copy(sunDir);water.sunColor.value.set(p.sun);water.waterColor.value.set(p.water);
     renderer.toneMappingExposure=p.exposure;sun.color.set(p.sun);sun.intensity=p.light;sun.position.copy(sunDir).multiplyScalar(75);hemi.intensity=p.fill;
-    scene.fog=new T.Fog(p.fog,55,230);
+    scene.environmentIntensity=p.env;scene.fog=new T.Fog(p.fog,65,240);ocean.setHaze(p.fog);
     // Bake the physical environment once per preset, not per frame.
     envScene.add(sky);
     try{const next=pmrem.fromScene(envScene,.04,.1,2200,{size:128});const previous=envTarget;envTarget=next;scene.environment=next.texture;previous?.dispose();}
@@ -64,6 +67,11 @@ export async function start(){
   }
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();fail('WebGL context lost');});
   quality($('quality').value);weather($('weather').value);ocean.setWaves($('waves').value);
+  if($('assets').value==='photo'){
+    $('asset-status').textContent='Đang tải 2 bộ vật liệu 1K từ Poly Haven…';
+    try{const assets=await loadPhotoAssets();const a=usePhotoWood(assets.wood),b=coast.usePhotoRock(assets.rock);$('asset-status').textContent='Ảnh chụp: '+(a?'gỗ ✓':'gỗ dự phòng')+' · '+(b?'đá ✓':'đá dự phòng');}
+    catch(error){console.warn('Photo material fallback',error);$('asset-status').textContent='Không tải được ảnh chụp; dùng vật liệu dự phòng.';}
+  }else $('asset-status').textContent='Vật liệu tạo bằng mã · không tải ảnh ngoài.';
   await renderer.compileAsync(scene,camera);
   await renderer.renderAsync(scene,camera);
   if(failed)return;
