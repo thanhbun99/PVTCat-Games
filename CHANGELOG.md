@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.5.4 — Quần đảo mở rộng
+
+- Vùng chơi 224 × 224, 20 đảo, 16 kho báu, 8 hải tặc. Giữ cụm trung tâm.
+- Hải đồ tự tính tỉ lệ, cận cảnh 3×; mở rộng texture khoảng cách bờ và lưới biển, bóng đổ đi theo tàu.
+- Giữ shader 0.5.0, Ultra và luật chơi.
+
 ## Alpha 0.5.3 — Khôi phục shader ổn định
 
 - Khôi phục nguyên văn shader mặt biển và bầu trời của 0.5.0, bỏ shader Ultra mới sau phản hồi không thể mở game.

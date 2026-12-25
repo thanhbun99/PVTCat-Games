@@ -1,4 +1,4 @@
-import { VERSION, WEATHER_LABELS } from './config.js?v=0.5.3';
+import { VERSION, WEATHER_LABELS, TREASURE_COUNT } from './config.js?v=0.5.4';
 
 const anchor = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="4" r="2.2"/><path d="M12 6.5V21M7 10h10M3 14c0 4 4 7 9 7s9-3 9-7M3 14l-2 2m2-2 3 2m15-2 2 2m-2-2-3 2"/></svg>';
 const settings = prefix => `
@@ -21,7 +21,7 @@ export function createUI(container) {
       <div class="menu-content">
         <p class="eyebrow"><span></span> QUẦN ĐẢO GIÓ NAM</p>
         <h1>HẢI<br><span>TRÌNH</span><i>01</i></h1>
-        <p class="intro-copy">Tám rương kho báu giữa quần đảo Gió Nam.<br>Căng buồm và khám phá biển cả.</p>
+        <p class="intro-copy">${TREASURE_COUNT} rương kho báu giữa quần đảo Gió Nam mở rộng.<br>Căng buồm và khám phá biển cả.</p>
         <div class="menu-actions"><button id="play" class="primary" disabled>Đang chuẩn bị…</button><button id="explore" class="secondary" disabled>Khám phá</button></div>
         <p class="mode-hint">Ra khơi: tìm kho báu và chiến đấu với hải tặc.<br>Khám phá: tự do du ngoạn, không có tàu địch.</p>
         ${settings('menu')}
@@ -32,7 +32,7 @@ export function createUI(container) {
     </section>
     <header id="hud" hidden>
       <div class="hud-stats">
-        <div class="hud-stat"><span class="label">KHO BÁU</span><strong id="score">0 <em>/ 8</em></strong></div>
+        <div class="hud-stat"><span class="label">KHO BÁU</span><strong id="score">0 <em>/ ${TREASURE_COUNT}</em></strong></div>
         <div class="hud-stat health-stat"><span class="label">ĐỘ BỀN</span><strong id="health">100<em>%</em></strong><div class="health-track"><span id="health-fill"></span></div></div>
         <div class="hud-stat"><span class="label">ĐIỂM</span><strong id="points">0</strong></div>
       </div>
@@ -46,7 +46,7 @@ export function createUI(container) {
         <div class="compass"><span id="bearing">N · 180°</span><span id="weather-label">Trời nắng</span></div>
       </div>
     </section>
-    <div id="mission" class="mission" hidden><span class="mission-dot"></span><span id="mission-text">Thu thập 8 kho báu</span></div>
+    <div id="mission" class="mission" hidden><span class="mission-dot"></span><span id="mission-text">Thu thập ${TREASURE_COUNT} kho báu</span></div>
     <div id="toast" role="status" aria-live="polite" hidden></div>
     <div id="touch" hidden aria-label="Điều khiển cảm ứng">
       <div class="dpad"><span></span><button data-key="up" aria-label="Tiến">↑</button><span></span><button data-key="left" aria-label="Rẽ trái">←</button><button data-key="down" aria-label="Lùi">↓</button><button data-key="right" aria-label="Rẽ phải">→</button></div>
@@ -88,7 +88,7 @@ export function createUI(container) {
       if (!playing) setMapExpanded(false);
     },
     stats(score, hp, points) {
-      el('score').innerHTML = `${score} <em>/ 8</em>`;
+      el('score').innerHTML = `${score} <em>/ ${TREASURE_COUNT}</em>`;
       el('health').innerHTML = `${Math.max(0, Math.ceil(hp))}<em>%</em>`;
       el('health-fill').style.width = `${Math.max(0, hp)}%`;
       el('health-fill').classList.toggle('danger', hp <= 30);

@@ -1,15 +1,21 @@
-export const VERSION = '0.5.3';
-export const WORLD_LIMIT = 62;
+export const VERSION = '0.5.4';
+export const WORLD_LIMIT = 112;
 export const PLAYER_RADIUS = 2.2;
 export const ISLANDS = [
   [-25, -15, 8], [22, -23, 10], [-24, 22, 10], [28, 22, 7],
   [0, -43, 6], [1, 40, 5], [-45, 3, 7], [48, 0, 8],
+  [-83,-78,12],[-35,-88,9],[17,-87,13],[73,-80,10],
+  [88,-32,13],[83,18,11],[81,76,13],[30,83,10],
+  [-24,88,12],[-79,76,10],[-87,23,11],[-84,-26,9],
 ].map(([x, z, r], seed) => ({ x, z, r, seed }));
-export const ENEMY_SPAWNS = [[-12, -31], [34, -10], [-35, 8], [12, 32]];
+export const ENEMY_SPAWNS = [[-12, -31], [34, -10], [-35, 8], [12, 32],[-62,-67],[49,-66],[64,53],[-54,62]];
 export const TREASURE_SPAWNS = [
   [-10, -10], [10, -12], [4, -30], [-35, -29],
-  [39, 8], [13, 13], [-12, 34], [-36, 33],
+  [38, 9], [13, 13], [-12, 34], [-36, 33],
+  [-64,-94],[-8,-104],[49,-94],[101,-62],
+  [101,48],[55,96],[-53,97],[-101,52],
 ];
+export const TREASURE_COUNT=TREASURE_SPAWNS.length;
 export const WEATHER_LABELS = {
   dawn: 'Bình minh', day: 'Trời nắng', sunset: 'Hoàng hôn', night: 'Ban đêm', storm: 'Mưa giông',
 };

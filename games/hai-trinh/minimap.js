@@ -1,8 +1,8 @@
-import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.3';
+import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.4';
 
 // Draw terrain once at 2x resolution; redraw moving symbols at only 10 Hz.
 export function createMinimap(canvas){
-  const ctx=canvas.getContext('2d'),size=640,center=size/2,baseScale=4.24;
+  const ctx=canvas.getContext('2d'),size=640,center=size/2,baseScale=(size/2-48)/WORLD_LIMIT;
   canvas.width=canvas.height=size;
   const background=document.createElement('canvas');background.width=background.height=size;
   const bg=background.getContext('2d');
@@ -21,7 +21,7 @@ export function createMinimap(canvas){
   bg.restore();
   let elapsed=.2,near=false;
   function viewport(player){
-    const zoom=near?1.7:1;
+    const zoom=near?3:1;
     const half=size/(2*zoom),px=center+player.position.x*baseScale,pz=center+player.position.z*baseScale;
     const clamp=v=>Math.max(half,Math.min(size-half,v));
     return {zoom,cx:near?clamp(px):center,cz:near?clamp(pz):center};
@@ -49,9 +49,9 @@ export function createMinimap(canvas){
     ctx.font='600 25px "Segoe UI",Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.lineWidth=5;ctx.strokeStyle='#10333f';ctx.fillStyle='#d6e8df';
     for(const [label,x,y] of [['B',center,20],['N',center,size-20],['T',20,center],['Đ',size-20,center]]){ctx.strokeText(label,x,y);ctx.fillText(label,x,y);}
-    const bar=20*baseScale*zoom;
+    const units=near?20:50,bar=units*baseScale*zoom;
     ctx.fillStyle='#c9dcd4';ctx.fillRect(24,size-36,bar,3);ctx.fillRect(24,size-40,3,11);ctx.fillRect(24+bar-3,size-40,3,11);
-    ctx.font='19px "Segoe UI",Arial,sans-serif';ctx.textAlign='left';ctx.fillText('20 đơn vị',24,size-53);
+    ctx.font='19px "Segoe UI",Arial,sans-serif';ctx.textAlign='left';ctx.fillText(units+' đơn vị',24,size-53);
   }
   return {
     toggleZoom(){near=!near;elapsed=.2;return near;},

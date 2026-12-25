@@ -1,8 +1,8 @@
 # PVTCat Games
 
-## Hải Trình — Alpha 0.5.3
+## Hải Trình — Alpha 0.5.4
 
-Game hải trình 3D bằng tiếng Việt: lái tàu qua quần đảo, thu thập 8 kho báu và chiến đấu với 4 tàu hải tặc. Chế độ **Khám phá** cho phép đi dạo và thu thập kho báu mà không có tàu địch.
+Game hải trình 3D bằng tiếng Việt: lái tàu qua quần đảo, thu thập 16 kho báu và chiến đấu với 8 tàu hải tặc. Chế độ **Khám phá** cho phép đi dạo và thu thập kho báu mà không có tàu địch.
 
 **Chơi:** https://thanhbun99.github.io/PVTCat-Games/
 
@@ -19,11 +19,13 @@ Game hải trình 3D bằng tiếng Việt: lái tàu qua quần đảo, thu th�
 | Esc | Tạm dừng / tiếp tục |
 | M | Phóng to / thu nhỏ hải đồ |
 
-Thiết bị cảm ứng có nút tiến/lùi/rẽ và bắn; hỗ trợ giữ nhiều nút cùng lúc. Hải đồ: tàu của bạn màu trắng, kho báu vàng, hải tặc đỏ. Độ bền tàu ban đầu 100%; mỗi đạn địch gây 10 sát thương; mỗi tàu địch chịu 3 phát bắn. Kho báu +100 điểm, đánh chìm tàu +150 điểm. Thu đủ 8 kho báu sẽ hoàn thành chế độ Ra khơi.
+Thiết bị cảm ứng có nút tiến/lùi/rẽ và bắn; hỗ trợ giữ nhiều nút cùng lúc. Hải đồ: tàu của bạn màu trắng, kho báu vàng, hải tặc đỏ. Độ bền tàu ban đầu 100%; mỗi đạn địch gây 10 sát thương; mỗi tàu địch chịu 3 phát bắn. Kho báu +100 điểm, đánh chìm tàu +150 điểm. Thu đủ 16 kho báu sẽ hoàn thành chế độ Ra khơi.
 
 ### Phiên bản hiện tại
 
-- **Ultra — Siêu cao**: giữ nguyên Three.js/WebGL, tùy chọn tăng lưới biển 256² tập trung ở vùng chơi, shader biển và bầu trời nguyên bản 0.5.0, bóng 4096 (giới hạn GPU), địa hình mịn và cụm cây bổ sung, normal map gỗ/vải. Giới hạn 6,5 triệu pixel cho Ultra; không tải asset bên ngoài. Các tài nguyên Ultra được tạo khi chọn, mức Thấp/Cân bằng/Cao vẫn dùng cấu hình cũ. Không đổi gameplay, bản đồ hoặc luật va chạm.
+- Vùng chơi 224 × 224 (trước 124 × 124), 20 đảo, 16 kho báu, 8 hải tặc; giữ cụm đảo trung tâm, mở rộng vùng ngoài. Hải đồ tự co giãn, cận cảnh 3×, bóng đổ và mây đi theo tàu. Shader giữ nguyên 0.5.0.
+
+- **Ultra — Siêu cao**: giữ nguyên Three.js/WebGL, tùy chọn tăng lưới biển 256² tập trung ở vùng chơi, shader biển và bầu trời nguyên bản 0.5.0, bóng 4096 (giới hạn GPU), địa hình mịn và cụm cây bổ sung, normal map gỗ/vải. Giới hạn 6,5 triệu pixel cho Ultra; không tải asset bên ngoài. Các tài nguyên Ultra được tạo khi chọn, mức Thấp/Cân bằng/Cao vẫn dùng cấu hình cũ. Không đổi luật điều khiển, sát thương hoặc va chạm.
 
 
 - Hải đồ lớn hơn, có hai mức nhìn Toàn vùng / Cận cảnh và nút phóng to độc lập. Ký hiệu rõ hơn, bản đồ 640 px, giới hạn theo kích thước màn hình.
@@ -70,6 +72,6 @@ Three.js hiện được tải từ jsDelivr ở phiên bản cố định. Lầ
 
 ### Kiểm tra trước mỗi đợt phát hành
 
-Chỉ chạy phần kiểm tra liên quan đến thay đổi. Với bản đồ/điều khiển/đồ họa mới: kiểm tra khởi động và GLSL trong trình duyệt, điều khiển, bắn/va chạm, pause/resume, về menu/chơi lại, 8 kho báu có thể tiếp cận, chất lượng/thời tiết, bố cục điện thoại. Kiểm tra cú pháp JavaScript không thay thế kiểm tra shader hay FPS thực tế.
+Chỉ chạy phần kiểm tra liên quan đến thay đổi. Với bản đồ/điều khiển/đồ họa mới: kiểm tra khởi động và GLSL trong trình duyệt, điều khiển, bắn/va chạm, pause/resume, về menu/chơi lại, 16 kho báu có thể tiếp cận, chất lượng/thời tiết, bố cục điện thoại. Kiểm tra cú pháp JavaScript không thay thế kiểm tra shader hay FPS thực tế.
 
 Tài nguyên và phụ thuộc: xem [THIRD_PARTY.md](THIRD_PARTY.md). Lịch sử: [CHANGELOG.md](CHANGELOG.md).

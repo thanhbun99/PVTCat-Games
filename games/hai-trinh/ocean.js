@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, coastlineRadius } from './config.js?v=0.5.3';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.4';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -14,8 +14,8 @@ const WATER_PALETTES = {
 // evaluating eight atan/sin/cos combinations for every water pixel every frame.
 // RG stores one 16-bit value in ordinary RGBA8: linear filtering and a linear
 // decode preserve interpolation across byte carries without float extensions.
-const SHORE_SIZE = 512;
-const SHORE_EXTENT = 80;
+const SHORE_SIZE = 1024;
+const SHORE_EXTENT = WORLD_LIMIT+18;
 const SHORE_MIN = -2;
 const SHORE_MAX = 8;
 
@@ -243,7 +243,11 @@ export function createOcean(scene) {
     uLightDirection: {value:new T.Vector3(...day.light).normalize()}
   };
   function surfaceGeometry(segments) {
-    return new T.PlaneGeometry(460,460,segments,segments).rotateX(-Math.PI/2);
+    const extent=WORLD_LIMIT+200,geo=new T.PlaneGeometry(extent*2,extent*2,segments,segments).rotateX(-Math.PI/2);
+    const p=geo.attributes.position,inner=WORLD_LIMIT+12;
+    const stretch=x=>{const a=Math.abs(x)/extent;return Math.sign(x)*(a<=.78?a/.78*inner:inner+(extent-inner)*Math.pow((a-.78)/.22,1.55));};
+    for(let i=0;i<p.count;i++)p.setXYZ(i,stretch(p.getX(i)),0,stretch(p.getZ(i)));
+    p.needsUpdate=true;geo.computeBoundingSphere();return geo;
   }
   const surface = new T.Mesh(surfaceGeometry(128), new T.ShaderMaterial({
     uniforms, vertexShader, fragmentShader
@@ -260,7 +264,7 @@ export function createOcean(scene) {
     wake.name='Level ship wake';wake.renderOrder=2;wake.frustumCulled=false;wake.visible=false;scene.add(wake);
     return {wake,strength:wakeUniforms.uStrength};
   }
-  const playerWake=makeWake(),enemyWakes=Array.from({length:4},makeWake);
+  const playerWake=makeWake(),enemyWakes=Array.from({length:ENEMY_SPAWNS.length},makeWake);
   // Soft contact shadow and hull-side foam keep vessels anchored to the water.
   const contactGeo=new T.PlaneGeometry(3.9,6.6,4,8).rotateX(-Math.PI/2);
   const contactMat=new T.ShaderMaterial({uniforms:{uTime:uniforms.uTime,uSwell:uniforms.uSwell,uFoam:foamColor},vertexShader:wakeVertexShader,
@@ -273,7 +277,7 @@ export function createOcean(scene) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,transparent:true,depthWrite:false});
-  const contacts=Array.from({length:5},()=>{const m=new T.Mesh(contactGeo,contactMat);m.visible=false;m.renderOrder=1;scene.add(m);return m;});
+  const contacts=Array.from({length:1+ENEMY_SPAWNS.length},()=>{const m=new T.Mesh(contactGeo,contactMat);m.visible=false;m.renderOrder=1;scene.add(m);return m;});
   let quality='medium';
   function moveWake(slot,ship,speed,dt,enabled=true){
     const target=enabled&&ship&&ship.visible!==false?Math.min(1,Math.abs(speed)/7):0;

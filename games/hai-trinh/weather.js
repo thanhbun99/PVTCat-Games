@@ -166,6 +166,7 @@ export function createWeather(scene,{sun,hemisphere,renderer}) {
         sky.position.set(playerPosition.x,0,playerPosition.z);
         stars.position.copy(sky.position);
         rain.position.set(playerPosition.x,0,playerPosition.z);
+        clouds.position.set(playerPosition.x,0,playerPosition.z);
       }
       if(clouds.visible) {
         for(let i=0;i<cloudCount;i++) {

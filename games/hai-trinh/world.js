@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, coastlineRadius } from './config.js?v=0.5.3';
+import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.4';
 
 // Every island uses the same coastline as the water shader and navigation code.
 // Small props are collected into instanced batches, instead of hundreds of draws.
@@ -49,7 +49,7 @@ function groupAt(parent, x, y, z, angle = 0, scale = 1) {
 function surface(island, x, z) {
   const angle = Math.atan2(z, x);
   const q = Math.min(1, Math.hypot(x, z) / coastlineRadius(island, angle));
-  const hill = [2.4, 4.1, 3.1, 2.2, 2.8, 1.65, 3.8, 3.1][island.seed];
+  const hill = [2.4,4.1,3.1,2.2,2.8,1.65,3.8,3.1][island.seed%8]*(island.seed>=8?Math.min(1.7,island.r/8):1);
   const rise = T.MathUtils.smoothstep(1 - q, 0, .66);
   const form=Math.sin(angle*2+island.seed*1.7)*.34+Math.cos(angle*5-island.seed)*.18;
   return .11+rise*hill+form*rise*q*2.1;
@@ -60,7 +60,7 @@ function terrain(island, ultra=false) {
   const rings=ultra?[1.035,1,.982,.965,.945,.925,.900,.875,.84,.80,.755,.71,.655,.60,.54,.48,.415,.35,.28,.21,.155,.10,.05]:[1.035,1,.965,.925,.875,.80,.71,.60,.48,.35,.21,.10];
   const positions=[],colors=[],indices=[],uv=[];
   const shore=new T.Color(0xe3c99b),wetSand=new T.Color(0xb9ac85);
-  const grass=new T.Color([0x78944e,0x617c44,0x77985a,0x8c9c56,0x527b50,0x91a363,0x658153,0x6f934d][island.seed]),hill=new T.Color(0x526d42);
+  const grass=new T.Color([0x78944e,0x617c44,0x77985a,0x8c9c56,0x527b50,0x91a363,0x658153,0x6f934d][island.seed%8]),hill=new T.Color(0x526d42);
   for (let ring = 0; ring < rings.length; ring++) {
     for (let i = 0; i < segments; i++) {
       const a = i * TAU / segments;
@@ -296,7 +296,7 @@ export function createWorld(scene) {
     terrainMesh.castShadow = true;
     root.add(terrainMesh);terrainMeshes.push(terrainMesh);
 
-    const settlement = [0, 3, 5].includes(island.seed);
+    const settlement = [0,3,5,9,13,16,19].includes(island.seed);
     const treeCount = settlement ? 14 : 21;
     for (let i = 0; i < treeCount; i++) {
       const a = rand() * TAU, r = island.r * (.3 + rand() * .39);
@@ -359,8 +359,8 @@ export function createWorld(scene) {
         for(const h of [.16,.44])put(g,cylinder,mats.dark,x,y+h,z,.235,.055,.235);}
       jetty(g,island,obstacles);
     }
-    if (island.seed === 1) rotors.push(windmill(g, root, island, -.8, -.3));
-    if (island.seed === 3 || island.seed === 6) lighthouse(g, -.2, surface(island, -.2, -.8), -.8);
+    if ([1,9,16].includes(island.seed)) rotors.push(windmill(g, root, island, -.8, -.3));
+    if ([3,6,11,15,18].includes(island.seed)) lighthouse(g, -.2, surface(island, -.2, -.8), -.8);
     if (island.seed === 4) falls = waterfall(g, root, island);
     if (island.seed === 2 || island.seed === 7) {
       for (let i = 0; i < 3; i++) put(g, stone, mats.stone, -1.2 + i * 1.1, surface(island, 0, -1.0) + .3, -1.0,
@@ -373,7 +373,7 @@ export function createWorld(scene) {
   const distant=new T.Group();root.add(distant);
   const farMat=new T.MeshStandardMaterial({color:0x71928b,roughness:1,flatShading:false});
   for(let i=0;i<9;i++){
-    const a=i*TAU/9+.24,dist=110+(i%3)*15;
+    const a=i*TAU/9+.24,dist=(WORLD_LIMIT+24)/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))+(i%3)*8;
     const m=new T.Mesh(terrain({x:0,z:0,r:9+(i%4)*2,seed:i%8}),farMat);
     m.position.set(Math.cos(a)*dist,-.2,Math.sin(a)*dist);m.scale.y=1.6;distant.add(m);
   }
@@ -393,7 +393,7 @@ export function createWorld(scene) {
     const smoothRock=new T.IcosahedronGeometry(1,1),crown=new T.IcosahedronGeometry(1,2);
     const stoneMat=material(0x74796d,{flatShading:false}),plantMat=material(0x557c45,{flatShading:false}),plantLight=material(0x749450,{flatShading:false});
     for(const island of ISLANDS){
-      const random=seeded(island.seed+710),g=groupAt(source,island.x,0,island.z),settlement=[0,3,5].includes(island.seed);
+      const random=seeded(island.seed+710),g=groupAt(source,island.x,0,island.z),settlement=[0,3,5,9,13,16,19].includes(island.seed);
       for(let i=0;i<30;i++){
         const a=random()*TAU,r=coastlineRadius(island,a)*(.39+random()*.44),x=Math.cos(a)*r,z=Math.sin(a)*r;
         if(settlement&&z>-.2&&Math.abs(x)<island.r*.59)continue;

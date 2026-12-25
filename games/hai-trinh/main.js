@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.3';
-import { createUI } from './ui.js?v=0.5.3';
-import { createWorld } from './world.js?v=0.5.3';
-import { createShip, animateShip, setShipQuality } from './ships.js?v=0.5.3';
-import { createOcean } from './ocean.js?v=0.5.3';
-import { createWeather } from './weather.js?v=0.5.3';
-import { createCombat } from './combat.js?v=0.5.3';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.4';
+import { createUI } from './ui.js?v=0.5.4';
+import { createWorld } from './world.js?v=0.5.4';
+import { createShip, animateShip, setShipQuality } from './ships.js?v=0.5.4';
+import { createOcean } from './ocean.js?v=0.5.4';
+import { createWeather } from './weather.js?v=0.5.4';
+import { createCombat } from './combat.js?v=0.5.4';
 import { createControls } from './controls.js';
 import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js?v=0.5.3';
+import { createMinimap } from './minimap.js?v=0.5.4';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -131,7 +131,12 @@ export async function bootGame() {
     world.setQuality(level); ocean.setQuality(level); weather.setQuality(level); combat.setQuality(level); setShipQuality(level);
     renderer.setSize(innerWidth, innerHeight);
   }
-  function applyWeather() { weather.setPreset(settings.weather); ocean.setWeather(settings.weather); }
+  const shadowOffset=new T.Vector3();
+  function updateShadowCenter(){
+    const x=Math.round(player.position.x),z=Math.round(player.position.z);
+    if(sun.target.position.x!==x||sun.target.position.z!==z){sun.target.position.set(x,0,z);sun.position.copy(shadowOffset).add(sun.target.position);}
+  }
+  function applyWeather() { weather.setPreset(settings.weather); ocean.setWeather(settings.weather);shadowOffset.copy(sun.position);sun.target.position.set(Math.round(player.position.x),0,Math.round(player.position.z));sun.position.copy(shadowOffset).add(sun.target.position); }
   function setMode(next) {
     mode = next;
     ui.showMode(mode);
@@ -159,7 +164,7 @@ export async function bootGame() {
   }
   function start(free = false) {
     exploring = free; clearRound(); setMode('play');
-    ui.el('mission-text').textContent = free ? 'Tự do khám phá quần đảo và tìm kho báu' : 'Tìm đủ 8 kho báu · Nhấn phím cách để bắn';
+    ui.el('mission-text').textContent = free ? 'Tự do khám phá quần đảo và tìm kho báu' : `Tìm đủ ${TREASURE_COUNT} kho báu · Nhấn phím cách để bắn`;
     cameraTarget.set(0, .8, 0); positionCamera(true);
     void unlockAudio();
   }
@@ -167,7 +172,7 @@ export async function bootGame() {
     setMode('end');
     ui.el('end-kicker').textContent = won ? 'HẢI TRÌNH HOÀN THÀNH' : 'HẸN NGÀY RA KHƠI';
     ui.el('end-title').textContent = won ? 'Đã tìm đủ kho báu!' : 'Tàu đã chìm';
-    ui.el('end-text').textContent = `${score}/8 kho báu · ${points} điểm · ${Math.floor(simTime / 60)} phút ${Math.floor(simTime % 60)} giây`;
+    ui.el('end-text').textContent = `${score}/${TREASURE_COUNT} kho báu · ${points} điểm · ${Math.floor(simTime / 60)} phút ${Math.floor(simTime % 60)} giây`;
     ui.el('resume').textContent = 'Chơi lại';
     ui.el('pause-settings').hidden = true; ui.el('pause-help').hidden = true;
     ui.el('resume').focus();
@@ -298,14 +303,14 @@ export async function bootGame() {
       if (!t.collected && Math.hypot(t.position.x - player.position.x, t.position.z - player.position.z) < 2.15) {
         t.collected = true; t.object.visible = false; score++; points += 100;
         combat.burst(t.position, 'treasure'); audio.play('treasure'); ui.stats(score, hp, points);
-        ui.toast(`+100 · Kho báu ${score}/8`);
-        if (exploring && score === 8) ui.el('mission-text').textContent = 'Đã tìm đủ 8 kho báu · Bạn có thể tiếp tục khám phá';
+        ui.toast(`+100 · Kho báu ${score}/${TREASURE_COUNT}`);
+        if (exploring && score === TREASURE_COUNT) ui.el('mission-text').textContent = `Đã tìm đủ ${TREASURE_COUNT} kho báu · Bạn có thể tiếp tục khám phá`;
       }
     }
     updateEnemies(dt);
     combat.update(dt, player, enemies);
     if (hp <= 0) showResult(false);
-    else if (score === 8 && !exploring) showResult(true);
+    else if (score === TREASURE_COUNT && !exploring) showResult(true);
   }
 
   function positionCamera(immediate = false, dt = 1 / 60) {
@@ -376,7 +381,7 @@ export async function bootGame() {
       }
       if (!document.hidden) { fpsTime += elapsed; fpsFrames++; }
       if (fpsTime >= .7) { ui.el('fps').textContent = `${Math.round(fpsFrames / fpsTime)} FPS`; fpsTime = 0; fpsFrames = 0; }
-      renderer.render(scene, camera);
+      updateShadowCenter();renderer.render(scene, camera);
       requestId = requestAnimationFrame(frame);
     } catch (error) {
       stopped = true; controls.setActive(false); audio.setActive(false);
@@ -398,7 +403,7 @@ export async function bootGame() {
   };
   function tryQuality(level){
     settings.quality=level;shaderFailure=false;shaderErrorText='';
-    applyQuality();
+    applyQuality();updateShadowCenter();
     renderer.compile(scene,camera);renderer.render(scene,camera);
     if(shaderFailure)throw new Error(shaderErrorText||'Không biên dịch được shader WebGL.');
     if(renderer.getContext().isContextLost())throw new Error('WebGL context lost');
