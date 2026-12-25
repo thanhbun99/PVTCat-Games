@@ -1,5 +1,10 @@
 # Changelog — Hải Trình
 
+## Alpha 0.5.5 — Nâng cấp tàu
+
+- Thân và boong cong mịn, bổ sung chi tiết thân, cabin, boong, neo, dây chằng và cột buồm; texture gỗ/vải 256².
+- Buồm và cờ mịn hơn, hiệu ứng gió nhiều lớp. Giữ kích thước, gameplay, va chạm và shader biển.
+
 ## Alpha 0.5.4 — Quần đảo mở rộng
 
 - Vùng chơi 224 × 224, 20 đảo, 16 kho báu, 8 hải tặc. Giữ cụm trung tâm.

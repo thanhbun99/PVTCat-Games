@@ -5,19 +5,25 @@ import * as T from '../../shared/three.js';
 const box = new T.BoxGeometry(1, 1, 1);
 const cylinder = new T.CylinderGeometry(1, 1, 1, 8);
 const templates = new Map();
-const sailGeometry = new T.PlaneGeometry(1, 1, 12, 8);
-const flagGeometry = new T.PlaneGeometry(.88, .33, 12, 2);
+const sailGeometry = new T.PlaneGeometry(1, 1, 16, 10);
+const flagGeometry = new T.PlaneGeometry(.88, .33, 16, 3);
 
 function woodTexture() {
-  const width = 128, height = 128;
+  const width = 256, height = 256;
   const data = new Uint8Array(width * height * 4);
   let state = 971;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       state = (state * 1664525 + 1013904223) >>> 0;
       const noise = state / 4294967296;
-      const seam = y % 16 < 1 ? .57 : 1;
-      const grain = .87 + Math.sin(y * 3.2 + Math.sin(x * .085) * 1.6) * .06 + noise * .12;
+      // Eight weathered planks, staggered joints and fine longitudinal grain.
+      const board=Math.floor(y/32),row=y%32,joint=(x+board*67)%128;
+      const seam=row<1?.61:row<3?.83:1;
+      const endJoint=joint<2?.74:1;
+      const warp=Math.sin(x*.038+board*1.7)*1.5+Math.sin(x*.09)*.3;
+      const knotX=(x+board*37)%256-128,knotY=row-16;
+      const knot=Math.exp(-((knotX/16)**2+(knotY/6)**2));
+      const grain=(.84+.045*Math.sin(y*1.7+warp)+.027*Math.sin(y*.39+warp*2)+noise*.07-.12*knot)*(.95+.07*Math.sin(board*2.7))*endJoint;
       const p = (y * width + x) * 4;
       data[p] = Math.round(181 * grain * seam);
       data[p + 1] = Math.round(125 * grain * seam);
@@ -36,11 +42,14 @@ function woodTexture() {
 }
 const timberMap=woodTexture();
 function clothTexture(){
-  const size=128,data=new Uint8Array(size*size*4);let seed=731;
+  const size=256,data=new Uint8Array(size*size*4);let seed=731;
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    const seam=(x%32===0||x===127||y===0||y===127)?.76:1;
-    const shade=(239+6*Math.sin(x*Math.PI/2)*Math.cos(y*Math.PI/2)+8*(seed/4294967296))*seam;
+    const hem=x<4||x>251||y<4||y>251,panel=x%64<2;
+    const seam=hem?.83:panel?.89:1;
+    const weave=3*Math.sin(x*Math.PI/2)*Math.cos(y*Math.PI/2);
+    const age=4*Math.sin(x*.071+Math.cos(y*.039))+3*Math.cos(y*.062);
+    const shade=(240+weave+age+5*(seed/4294967296))*seam;
     const p=(y*size+x)*4;data[p]=data[p+1]=data[p+2]=Math.round(shade);data[p+3]=255;
   }
   const t=new T.DataTexture(data,size,size,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
@@ -48,7 +57,7 @@ function clothTexture(){
 const clothMap=clothTexture();
 // Triangular staysail has a curved surface and real UVs, not a flat triangle.
 function jibGeometry(){
-  const n=10,v=[],uv=[],idx=[],rows=[];
+  const n=14,v=[],uv=[],idx=[],rows=[];
   for(let i=0;i<=n;i++){const t=i/n;rows[i]=v.length/3;
     for(let j=0;j<=i;j++){const u=i?j/i:0;
       v.push(Math.sin(u*Math.PI)*Math.sin(t*Math.PI)*.34,4.76-3.18*t, .73+t*(.15+1.79*u));
@@ -111,19 +120,47 @@ function rope(parent, a, b, radius, mat = materials.rope) {
   return o;
 }
 
+// Smooth longitudinal hull profile, shared by deck and hull. Preserve overall
+// length, maximum beam, mast positions and the navigation collision radius.
+const hullStations=[[-2.25,.25],[-1.88,.64],[-1.1,.90],[0,.98],[.9,.88],[1.73,.48],[2.42,.015]];
+function sampledHull(){
+  const result=[];
+  for(let i=0;i<hullStations.length-1;i++){
+    const [z0,w0]=hullStations[i],[z1,w1]=hullStations[i+1];
+    const prev=hullStations[Math.max(0,i-1)],next=hullStations[Math.min(hullStations.length-1,i+2)];
+    const m0=(w1-prev[1])/(z1-prev[0]),m1=(next[1]-w0)/(next[0]-z0),dz=z1-z0;
+    for(let k=0;k<4;k++){
+      const t=k/4,t2=t*t,t3=t2*t;
+      const w=(2*t3-3*t2+1)*w0+(t3-2*t2+t)*dz*m0+(-2*t3+3*t2)*w1+(t3-t2)*dz*m1;
+      result.push([z0+dz*t,Math.max(.015,Math.min(.98,w))]);
+    }
+  }
+  result.push(hullStations[hullStations.length-1]);return result;
+}
+const sections=sampledHull();
+const crossSection=[[-1,.95],[-1.015,.68],[-.98,.36],[-.86,.10],[-.65,-.10],[-.34,-.265],[0,-.32],[.34,-.265],[.65,-.10],[.86,.10],[.98,.36],[1.015,.68],[1,.95]];
 function hullGeometry() {
-  const sections = [[-2.25, .08], [-1.88, .64], [-1.1, .9], [0, .98], [.9, .88], [1.73, .48], [2.42, .015]];
   const positions = [], uv = [], indices = [];
   for (const [z, w] of sections) {
-    for (const [x, y] of [[-w, .95], [-w * .98, .36], [-w * .65, -.10], [0, -.32], [w * .65, -.10], [w * .98, .36], [w, .95]]) {
-      positions.push(x, y, z);
+    for (const [x,y] of crossSection) {
+      positions.push(x*w,y,z);
       uv.push(z * .45 + 1, y * .38 + .2);
     }
   }
   for (let i = 0; i < sections.length - 1; i++) {
-    for (let j = 0; j < 6; j++) {
-      const a = i * 7 + j, b = a + 1, c = a + 7, d = b + 7;
+    for (let j=0;j<crossSection.length-1;j++) {
+      const n=crossSection.length,a=i*n+j,b=a+1,c=a+n,d=b+n;
       indices.push(a, b, c, b, d, c);
+    }
+  }
+  // Close the stern and stem with independent vertices for crisp edge normals.
+  for(const end of [0,sections.length-1]){
+    const [z,w]=sections[end],start=positions.length/3,center=start+crossSection.length;
+    for(const [x,y] of crossSection){positions.push(x*w,y,z);uv.push(x*.5+.5,y*.5+.2);}
+    positions.push(0,.42,z);uv.push(.5,.42);
+    for(let j=0;j<crossSection.length;j++){
+      const a=start+j,b=start+(j+1)%crossSection.length;
+      if(end===0)indices.push(center,b,a);else indices.push(center,a,b);
     }
   }
   const geo = new T.BufferGeometry();
@@ -136,9 +173,9 @@ function hullGeometry() {
 const hull = hullGeometry();
 
 function deckGeometry() {
-  const outline = [[0, 2.37], [.47, 1.70], [.86, .86], [.94, -.05], [.88, -1.05], [.61, -1.82], [0, -2.20], [-.61, -1.82], [-.88, -1.05], [-.94, -.05], [-.86, .86], [-.47, 1.70]];
+  const outline=[...sections.slice().reverse().map(([z,w])=>[w*.985,z]),...sections.map(([z,w])=>[-w*.985,z])];
   const positions = [0, .965, 0], uv = [.5, .5], indices = [];
-  for (const [x, z] of outline) { positions.push(x, .965, z); uv.push(z * .5, x * .5); }
+  for (const [x, z] of outline) { positions.push(x, .965, z); uv.push(z*.64,x*.64); }
   for (let i = 0; i < outline.length; i++) indices.push(0, i + 1, 1 + (i + 1) % outline.length);
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
@@ -215,10 +252,29 @@ function fixedModel(enemy) {
   // Raised stern cabin and window band make the heading readable at a glance.
   mesh(g, box, materials.hull, 0, 1.26, -1.48, 1.30, .58, .75);
   mesh(g, box, materials.deck, 0, 1.59, -1.48, 1.44, .10, .92);
+  // Raised quarterdeck with trim, rail and five-step companionway.
+  mesh(g,box,accent,0,1.53,-1.48,1.46,.085,.94);
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const z=-1.87+i*.18;
+      mesh(g,box,materials.timber,side*.67,1.71,z,.045,.24,.045);
+    }
+    rope(g,[side*.67,1.83,-1.90],[side*.67,1.83,-1.04],.035,materials.brass);
+    rope(g,[side*.67,1.68,-1.90],[side*.67,1.68,-1.04],.022,materials.timber);
+    for(let i=0;i<4;i++){
+      const y=1.02+i*.135,z=-.65-i*.115;
+      mesh(g,box,materials.deck,side*.31,y,z,.27,.11,.14);
+    }
+    rope(g,[side*.47,1.15,-.59],[side*.47,1.65,-1.06],.025,materials.timber);
+  }
+  rope(g,[-.67,1.83,-1.90],[.67,1.83,-1.90],.035,materials.brass);
   for (const x of [-.42, 0, .42]) {
     mesh(g, box, materials.dark, x, 1.28, -1.87, .31, .30, .04);
     mesh(g, box, materials.window, x, 1.28, -1.90, .22, .21, .03);
     mesh(g, box, materials.brass, x, 1.28, -1.92, .025, .24, .025);
+    mesh(g,box,materials.brass,x,1.28,-1.93,.24,.023,.025);
+    for(const dx of [-.125,.125])mesh(g,box,materials.timber,x+dx,1.28,-1.92,.025,.27,.03);
+    for(const y of [1.15,1.415])mesh(g,box,materials.brass,x,y,-1.92,.28,.025,.03);
   }
   mesh(g,box,accent,0,1.49,-1.89,1.37,.1,.06);
   mesh(g,box,materials.brass,0,1.12,-1.92,1.34,.045,.07);
@@ -233,7 +289,20 @@ function fixedModel(enemy) {
   mesh(g, box, materials.dark, 0, 1.02, -.55, .66, .05, .44);
   for (let i = 0; i < 5; i++) mesh(g, box, materials.timber, -.26 + i * .13, 1.055, -.55, .055, .025, .41);
   for (const x of [-.42, .42]) mesh(g, cylinder, materials.timber, x, 1.18, 1.12, .17, .36, .17);
-  const wheel = new T.TorusGeometry(.23, .025, 5, 16);
+  // Deck fittings: grating, capstan, brass compass and lashed cargo.
+  for(let i=0;i<4;i++)mesh(g,box,materials.timber,0,1.073,-.72+i*.11,.62,.025,.035);
+  mesh(g,cylinder,materials.timber,0,1.18,.05,.17,.40,.17);
+  for(const y of [1.04,1.34])mesh(g,cylinder,materials.brass,0,y,.05,.185,.045,.185);
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;rope(g,[0,1.33,.05],[Math.cos(a)*.33,1.33,.05+Math.sin(a)*.33],.025,materials.timber);}
+  mesh(g,cylinder,materials.brass,0,1.75,-1.58,.12,.08,.12);
+  mesh(g,cylinder,materials.dark,0,1.80,-1.58,.08,.018,.08);
+  const coil=new T.TorusGeometry(.13,.022,5,12);
+  for(const side of [-1,1]){
+    for(let i=0;i<3;i++)mesh(g,coil,materials.rope,side*.62,1.005+i*.027,.75,1,1,1,Math.PI/2);
+    mesh(g,box,materials.hull,side*.34,1.13,1.40,.33,.31,.36);
+    for(const dx of [-.09,.09])mesh(g,box,materials.dark,side*.34+dx,1.29,1.40,.032,.025,.37);
+  }
+  const wheel = new T.TorusGeometry(.23, .025, 5, 20);
   mesh(g, wheel, materials.brass, 0, 1.95, -1.45);
   for (let i = 0; i < 6; i++) {
     const a = i * Math.PI / 3;
@@ -250,9 +319,18 @@ function fixedModel(enemy) {
       rope(g, [side * width * .47, height - 1.68, z], [0, height - .42, z], .012);
     }
     // Narrow ratline steps, visible without costly individual rope meshes.
-    for (let i = 0; i < 7; i++) {
-      const y = 1.35 + i * .32, f = 1 - (y - 1) / (height - 1);
-      rope(g, [-.82 * f, y, z - .3 * f], [-.82 * f, y, z + .3 * f], .010);
+    for(let i=0;i<9;i++){
+      const y=1.28+i*.27,f=1-(y-1)/(height-1);
+      for(const side of [-1,1])rope(g,[side*.82*f,y,z-.3*f],[side*.82*f,y,z+.3*f],.009);
+    }
+    // Mast platform, bindings and yard blocks; use the existing material batches.
+    mesh(g,cylinder,materials.timber,0,height-1.11,z,.27,.075,.27);
+    mesh(g,cylinder,accent,0,height-1.06,z,.28,.055,.28);
+    for(const y of [1.15,height-1.75,height-.48])mesh(g,cylinder,materials.brass,0,y,z,.085,.055,.085);
+    for(const side of [-1,1]){
+      const x=side*width*.42;
+      mesh(g,box,materials.timber,x,height-1.64,z,.075,.13,.075);
+      rope(g,[x,height-1.64,z],[side*.70,1.05,z+.36],.010);
     }
     mesh(g, cylinder, accent, 0, height - .04, z, .18, .13, .18);
   }
@@ -276,6 +354,22 @@ function fixedModel(enemy) {
   }
   mesh(g,box,enemy?materials.red:materials.teal,0,1.67,-1.90,.73,.16,.065);
   mesh(g,box,materials.brass,0,1.67,-1.94,.18,.09,.028);
+  // Bow ornament, stem reinforcement, anchor and ornamental stern crest.
+  rope(g,[0,.15,2.38],[0,1.04,2.42],.060,materials.brass);
+  rope(g,[0,1.04,2.42],[0,1.50,2.85],.042,materials.brass);
+  const ornament=new T.SphereGeometry(1,8,6);
+  mesh(g,ornament,materials.brass,0,1.22,2.49,.12,.20,.13);
+  mesh(g,ornament,materials.brass,0,1.66,-1.96,.14,.12,.045);
+  for(const side of [-1,1]){
+    // Small anchor silhouette on each bow side.
+    const x=side*.51,z=1.59;
+    rope(g,[x,.42,z],[x,.95,z],.035,materials.dark);
+    rope(g,[x,.79,z-.15],[x,.79,z+.15],.030,materials.dark);
+    rope(g,[x,.42,z],[x,.50,z-.18],.035,materials.dark);
+    rope(g,[x,.42,z],[x,.50,z+.18],.035,materials.dark);
+    mesh(g,coil,materials.brass,x,.95,z,.48,.48,.48,0,Math.PI/2);
+    rope(g,[side*.48,1.01,1.66],[0,1.10,2.38],.019,materials.rope);
+  }
   // Bow cannon matches the forward-firing gameplay.
   mesh(g, cylinder, materials.dark, 0, 1.14, 1.69, .11, .58, .11, Math.PI / 2);
   mesh(g, box, materials.timber, 0, 1.04, 1.48, .36, .16, .43);
@@ -290,9 +384,11 @@ function addSail(visual, enemy, width, height, top, z, phase) {
   const base = new Float32Array(position.array.length);
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i);
-    const billow=Math.cos(x*Math.PI)*Math.sin((.5-y)*Math.PI*.83)*.66+.023*Math.cos(x*Math.PI*6)*Math.sin((.5-y)*Math.PI);
-    const taper=1-.075*Math.sin((.5-y)*Math.PI);
-    position.setXYZ(i,x*width*taper,y*height+.055*Math.sin((x+.5)*Math.PI)*(.5-y),billow);
+    const t=.5-y;
+    const billow=Math.cos(x*Math.PI)*Math.sin(t*Math.PI*.85)*.69+.027*Math.cos(x*Math.PI*8)*Math.sin(t*Math.PI)+.016*Math.sin(x*Math.PI*3+t*4)*t;
+    const taper=1-.075*Math.sin(t*Math.PI);
+    const foot=.085*Math.cos(x*Math.PI)*t*t;
+    position.setXYZ(i,x*width*taper,y*height+foot,billow);
   }
   base.set(position.array);
   geometry.computeVertexNormals();
@@ -346,7 +442,7 @@ export function animateShip(ship, time, speed = 0, roughness = 0, steer = 0) {
     for (let i = 0; i < position.count; i++) {
       const x = sail.base[i * 3], y = sail.base[i * 3 + 1];
       const edge = Math.max(0, .5 - y / sail.height);
-      const flutter = Math.sin(time * 2.5 + x * 3.3 + sail.phase) * .035 * edge;
+      const flutter=(Math.sin(time*2.5+x*3.3+sail.phase)*.030+Math.sin(time*4.1-x*5.2+sail.phase)*.012)*edge*(1+roughness*.35);
       position.setZ(i, sail.base[i * 3 + 2] * breeze + flutter);
     }
     position.needsUpdate = true;
