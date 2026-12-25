@@ -1,0 +1,24 @@
+# Lịch sử Hải Trình
+
+## 0.3.0 — 2026-12-25
+
+- Tách HTML một tệp thành các ES modules, giữ cả URL cũ và đường dẫn game riêng.
+- Biển có sóng hình học, nước nông, ánh sáng và bọt tự nhiên hơn; sửa vệt nước không còn nghiêng theo thân tàu.
+- Nâng cấp đảo, làng chài, cảng, hải đăng, cối xay gió, thác nước, cây và tàu.
+- Thêm 5 lựa chọn bầu trời, mưa giông và chớp nhẹ.
+- Thêm hải đồ, la bàn, thông báo nhận điểm, hiệu ứng chiến đấu và tàu chìm.
+- Giữ số lượng kho báu, tàu địch, điểm thưởng và hai chế độ chơi.
+- Dùng nguồn hiệu ứng hữu hạn, ghép hình/instancing để hạn chế đối tượng và draw call.
+- Đạn kiểm tra cả đoạn di chuyển, chặn bởi địa hình trước mục tiêu.
+- Vùng va chạm theo hình bờ đảo, bao gồm cầu cảng; sửa trượt dọc bờ và vùng thân tàu.
+- Sửa kẹt phím, nhiều phím cùng chức năng, đa điểm chạm, Space trên nút và lặp Escape.
+- Thêm tiếng biển và hiệu ứng gốc, lưu cài đặt, khởi động âm thanh sau thao tác.
+- Giao diện hàng hải mới, cài đặt trong pause, trạng thái HUD rõ ràng và thông báo lỗi tải.
+
+## 0.2.0
+
+Nâng cấp biển ven bờ, thân tàu và đảo; thêm chất lượng đồ họa, FPS, hiệu ứng âm thanh; sửa HUD xuất hiện sau menu.
+
+## 0.1.0
+
+Nguyên mẫu đầu tiên: quần đảo, 8 kho báu, 4 tàu địch, bắn, điểm/máu, chế độ đi dạo và điều khiển cảm ứng.

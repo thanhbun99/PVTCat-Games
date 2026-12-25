@@ -1,0 +1,293 @@
+import * as T from '../../shared/three.js';
+
+// Models share their fixed hull, rigging and deck meshes. Only sail/flag vertices
+// and the visual child move; navigation always owns the ship root and heading.
+const box = new T.BoxGeometry(1, 1, 1);
+const cylinder = new T.CylinderGeometry(1, 1, 1, 8);
+const templates = new Map();
+const sailGeometry = new T.PlaneGeometry(1, 1, 12, 8);
+const flagGeometry = new T.PlaneGeometry(.88, .33, 12, 2);
+
+function woodTexture() {
+  const width = 128, height = 128;
+  const data = new Uint8Array(width * height * 4);
+  let state = 971;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      const noise = state / 4294967296;
+      const seam = y % 16 < 1 ? .57 : 1;
+      const grain = .87 + Math.sin(y * 3.2 + Math.sin(x * .085) * 1.6) * .06 + noise * .12;
+      const p = (y * width + x) * 4;
+      data[p] = Math.round(181 * grain * seam);
+      data[p + 1] = Math.round(125 * grain * seam);
+      data[p + 2] = Math.round(72 * grain * seam);
+      data[p + 3] = 255;
+    }
+  }
+  const texture = new T.DataTexture(data, width, height, T.RGBAFormat);
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  texture.magFilter = T.LinearFilter;
+  texture.minFilter = T.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+const timberMap = woodTexture();
+const material = (color, options = {}) => new T.MeshStandardMaterial({ color, roughness: .8, ...options });
+const materials = {
+  hull: material(0xf2d5a5, { map: timberMap }),
+  deck: material(0xffe6bb, { map: timberMap, roughness: .94 }),
+  timber: material(0x875b36), dark: material(0x283637, { metalness: .22 }),
+  rope: material(0x72583d), brass: material(0xd0a75c, { metalness: .18, roughness: .53 }),
+  teal: material(0x397e78), red: material(0x934d43),
+  cream: material(0xe9d9b3, { side: T.DoubleSide }),
+  enemySail: material(0xaf5c4d, { side: T.DoubleSide }),
+  window: material(0xf0c86c, { emissive: 0xffc778, emissiveIntensity: .32, roughness: .3 }),
+};
+
+function mesh(parent, geometry, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
+  const o = new T.Mesh(geometry, mat);
+  o.position.set(x, y, z);
+  o.scale.set(sx, sy, sz);
+  o.rotation.set(rx, ry, rz);
+  parent.add(o);
+  return o;
+}
+
+function rope(parent, a, b, radius, mat = materials.rope) {
+  const start = new T.Vector3(...a), end = new T.Vector3(...b);
+  const delta = end.clone().sub(start);
+  const o = mesh(parent, cylinder, mat, 0, 0, 0, radius, delta.length(), radius);
+  o.position.copy(start).add(end).multiplyScalar(.5);
+  o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize());
+  return o;
+}
+
+function hullGeometry() {
+  const sections = [[-2.25, .08], [-1.88, .64], [-1.1, .9], [0, .98], [.9, .88], [1.73, .48], [2.42, .015]];
+  const positions = [], uv = [], indices = [];
+  for (const [z, w] of sections) {
+    for (const [x, y] of [[-w, .95], [-w * .98, .36], [-w * .65, -.10], [0, -.32], [w * .65, -.10], [w * .98, .36], [w, .95]]) {
+      positions.push(x, y, z);
+      uv.push(z * .45 + 1, y * .38 + .2);
+    }
+  }
+  for (let i = 0; i < sections.length - 1; i++) {
+    for (let j = 0; j < 6; j++) {
+      const a = i * 7 + j, b = a + 1, c = a + 7, d = b + 7;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+const hull = hullGeometry();
+
+function deckGeometry() {
+  const outline = [[0, 2.37], [.47, 1.70], [.86, .86], [.94, -.05], [.88, -1.05], [.61, -1.82], [0, -2.20], [-.61, -1.82], [-.88, -1.05], [-.94, -.05], [-.86, .86], [-.47, 1.70]];
+  const positions = [0, .965, 0], uv = [.5, .5], indices = [];
+  for (const [x, z] of outline) { positions.push(x, .965, z); uv.push(z * .5, x * .5); }
+  for (let i = 0; i < outline.length; i++) indices.push(0, i + 1, 1 + (i + 1) % outline.length);
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Merge fixed components by material once, with no external build or utilities.
+function mergeFixed(source) {
+  source.updateMatrixWorld(true);
+  const groups = new Map();
+  source.traverse(o => {
+    if (!o.isMesh) return;
+    if (!groups.has(o.material)) groups.set(o.material, []);
+    const geometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    geometry.applyMatrix4(o.matrixWorld);
+    groups.get(o.material).push(geometry);
+  });
+  const result = new T.Group();
+  for (const [mat, geometries] of groups) {
+    const vertexCount = geometries.reduce((n, g) => n + g.attributes.position.count, 0);
+    const positions = new Float32Array(vertexCount * 3);
+    const normals = new Float32Array(vertexCount * 3);
+    const uv = new Float32Array(vertexCount * 2);
+    let offset = 0;
+    for (const geometry of geometries) {
+      const count = geometry.attributes.position.count;
+      positions.set(geometry.attributes.position.array, offset * 3);
+      normals.set(geometry.attributes.normal.array, offset * 3);
+      if (geometry.attributes.uv) uv.set(geometry.attributes.uv.array, offset * 2);
+      offset += count;
+      geometry.dispose();
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new T.BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    geometry.computeBoundingSphere();
+    const o = new T.Mesh(geometry, mat);
+    o.castShadow = o.receiveShadow = true;
+    result.add(o);
+  }
+  return result;
+}
+
+function fixedModel(enemy) {
+  if (templates.has(enemy)) return templates.get(enemy);
+  const g = new T.Group();
+  mesh(g, hull, materials.hull, 0, 0, 0);
+  mesh(g, deckGeometry(), materials.deck, 0, 0, 0);
+  const accent = enemy ? materials.red : materials.teal;
+  for (const side of [-1, 1]) {
+    const contours = [[-1.82, .64], [-1.05, .9], [0, .98], [.9, .88], [1.7, .48], [2.38, .025]];
+    for (let i = 0; i < contours.length - 1; i++) {
+      const [z0, x0] = contours[i], [z1, x1] = contours[i + 1];
+      rope(g, [x0 * side, .86, z0], [x1 * side, .86, z1], .068, accent);
+      rope(g, [x0 * side, .57, z0], [x1 * side, .57, z1], .045, materials.brass);
+      if (i < 4) {
+        rope(g, [x0 * side, 1.0, z0], [x0 * side, 1.22, z0], .025, materials.timber);
+        rope(g, [x0 * side, 1.22, z0], [x1 * side, 1.22, z1], .027, materials.timber);
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const z = -.92 + i * .64;
+      mesh(g, box, materials.dark, side * .94, .72, z, .08, .27, .33);
+      mesh(g, cylinder, materials.dark, side * 1.03, .94, z, .10, .48, .10, 0, 0, Math.PI / 2);
+      mesh(g, box, materials.timber, side * .69, 1.02, z, .40, .12, .33);
+    }
+  }
+  // Raised stern cabin and window band make the heading readable at a glance.
+  mesh(g, box, materials.hull, 0, 1.26, -1.48, 1.30, .58, .75);
+  mesh(g, box, materials.deck, 0, 1.59, -1.48, 1.44, .10, .92);
+  for (const x of [-.42, 0, .42]) {
+    mesh(g, box, materials.dark, x, 1.28, -1.87, .31, .30, .04);
+    mesh(g, box, materials.window, x, 1.28, -1.90, .22, .21, .03);
+    mesh(g, box, materials.brass, x, 1.28, -1.92, .025, .24, .025);
+  }
+  mesh(g, box, accent, 0, 1.49, -1.89, 1.37, .1, .06);
+  // Hatch, rope drums, and a small wheel add recognisable deck details.
+  mesh(g, box, materials.dark, 0, 1.02, -.55, .66, .05, .44);
+  for (let i = 0; i < 5; i++) mesh(g, box, materials.timber, -.26 + i * .13, 1.055, -.55, .055, .025, .41);
+  for (const x of [-.42, .42]) mesh(g, cylinder, materials.timber, x, 1.18, 1.12, .17, .36, .17);
+  const wheel = new T.TorusGeometry(.23, .025, 5, 16);
+  mesh(g, wheel, materials.brass, 0, 1.95, -1.45);
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    rope(g, [0, 1.95, -1.45], [Math.cos(a) * .29, 1.95 + Math.sin(a) * .29, -1.45], .018, materials.timber);
+  }
+
+  const masts = [{ z: -.95, height: 4.55, width: 2.12 }, { z: .62, height: 5.18, width: 2.64 }];
+  for (const { z, height, width } of masts) {
+    mesh(g, cylinder, materials.timber, 0, (height + .93) / 2, z, .065, height - .93, .065);
+    const yardHeights = [{ y: height - .44, w: width * .74 }, { y: height - 1.7, w: width }];
+    for (const { y, w } of yardHeights) rope(g, [-w / 2 - .1, y, z], [w / 2 + .1, y, z], .045, materials.timber);
+    for (const side of [-1, 1]) {
+      for (const shift of [-.3, .3]) rope(g, [side * .82, 1.0, z + shift], [0, height - .12, z], .016);
+      rope(g, [side * width * .47, height - 1.68, z], [0, height - .42, z], .012);
+    }
+    // Narrow ratline steps, visible without costly individual rope meshes.
+    for (let i = 0; i < 7; i++) {
+      const y = 1.35 + i * .32, f = 1 - (y - 1) / (height - 1);
+      rope(g, [-.82 * f, y, z - .3 * f], [-.82 * f, y, z + .3 * f], .010);
+    }
+    mesh(g, cylinder, accent, 0, height - .04, z, .18, .13, .18);
+  }
+  rope(g, [0, .98, 1.55], [0, 1.5, 2.85], .054, materials.timber);
+  rope(g, [0, 1.5, 2.85], [0, 4.95, .62], .015);
+  rope(g, [0, 4.95, .62], [0, 4.48, -.95], .014);
+  rope(g, [0, 4.48, -.95], [0, 1.66, -2.0], .014);
+  // Bow cannon matches the forward-firing gameplay.
+  mesh(g, cylinder, materials.dark, 0, 1.14, 1.69, .11, .58, .11, Math.PI / 2);
+  mesh(g, box, materials.timber, 0, 1.04, 1.48, .36, .16, .43);
+  const result = mergeFixed(g);
+  templates.set(enemy, result);
+  return result;
+}
+
+function addSail(visual, enemy, width, height, top, z, phase) {
+  const geometry = sailGeometry.clone();
+  const position = geometry.attributes.position;
+  const base = new Float32Array(position.array.length);
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i);
+    const billow = Math.cos(x * Math.PI) * Math.sin((.5 - y) * Math.PI * .83) * .37;
+    position.setXYZ(i, x * width, y * height, billow);
+  }
+  base.set(position.array);
+  geometry.computeVertexNormals();
+  const sail = new T.Mesh(geometry, enemy ? materials.enemySail : materials.cream);
+  sail.position.set(0, top - height / 2, z);
+  sail.castShadow = true;
+  sail.receiveShadow = true;
+  visual.add(sail);
+  return { mesh: sail, base, phase, width, height };
+}
+
+export function createShip({ enemy = false } = {}) {
+  const root = new T.Group();
+  root.name = enemy ? 'Corsair' : 'Hai Trinh';
+  const visual = new T.Group();
+  root.add(visual);
+  visual.add(fixedModel(enemy).clone());
+  const sails = [];
+  for (const { z, height, width, phase } of [
+    { z: -.95, height: 4.55, width: 2.12, phase: .7 },
+    { z: .62, height: 5.18, width: 2.64, phase: 2.1 },
+  ]) {
+    sails.push(addSail(visual, enemy, width * .74, .94, height - .46, z, phase));
+    sails.push(addSail(visual, enemy, width, 1.50, height - 1.72, z, phase + 1));
+  }
+  const flagGeo = flagGeometry.clone();
+  const flag = new T.Mesh(flagGeo, enemy ? materials.red : materials.teal);
+  flag.material = flag.material.clone();
+  flag.material.side = T.DoubleSide;
+  flag.position.set(.44, 5.15, .62);
+  flag.castShadow = true;
+  visual.add(flag);
+  root.userData.visual = visual;
+  root.userData.sails = sails;
+  root.userData.flag = flag;
+  root.userData.phase = enemy ? 1.3 : 0;
+  root.userData.animationFrame = 0;
+  return root;
+}
+
+export function animateShip(ship, time, speed = 0, roughness = 0, steer = 0) {
+  const { visual, sails, flag, phase } = ship.userData;
+  if (!visual) return;
+  const sea = 1 + Math.max(0, roughness) * 1.15;
+  visual.position.y = Math.sin(time * 1.65 + phase) * .075 * sea;
+  visual.rotation.x = Math.sin(time * 1.12 + phase) * .024 * sea;
+  visual.rotation.z = Math.sin(time * 1.45 + phase) * .037 * sea + steer * Math.min(Math.abs(speed) / 10, 1) * -.05;
+  const breeze = .7 + Math.min(Math.abs(speed) / 10, 1) * .3 + Math.max(0, roughness) * .3;
+  for (const sail of sails) {
+    const position = sail.mesh.geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      const x = sail.base[i * 3], y = sail.base[i * 3 + 1];
+      const edge = Math.max(0, .5 - y / sail.height);
+      const flutter = Math.sin(time * 2.5 + x * 3.3 + sail.phase) * .035 * edge;
+      position.setZ(i, sail.base[i * 3 + 2] * breeze + flutter);
+    }
+    position.needsUpdate = true;
+  }
+  const fp = flag.geometry.attributes.position;
+  for (let i = 0; i < fp.count; i++) {
+    const x = fp.getX(i), flex = (x + .44) / .88;
+    fp.setZ(i, Math.sin(time * 5 + x * 7) * .11 * flex);
+  }
+  fp.needsUpdate = true;
+  // Normals follow the deformed cloth at a lower rate than vertex animation.
+  ship.userData.animationFrame++;
+  if (ship.userData.animationFrame % 4 === 0) {
+    for (const sail of sails) sail.mesh.geometry.computeVertexNormals();
+    flag.geometry.computeVertexNormals();
+  }
+}
