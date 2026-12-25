@@ -33,9 +33,10 @@ float w=wave(p);float n=wave(p*2.35+vec2(4.,8.));float shallow=1.-smoothstep(.0,
 float caustic=pow(max(0.,1.-abs(sin(p.x*1.35+sin(p.y*.95+time*.4)*1.6)*sin(p.y*1.2+sin(p.x*.8-time*.5)))),12.);c+=vec3(.10,.18,.12)*caustic*shallow;
 float glint=pow(max(0.,w*.7+n*.3),8.);c+=vec3(.38,.47,.42)*glint;
 float foam=(1.-smoothstep(.10,.60,abs(shore-.3-.27*sin(time*1.6+shore*2.+w*3.))))*smoothstep(-.4,.15,shore);float streak=1.-smoothstep(.05,.35,abs(shore-1.45-.25*sin(time*1.4+w*4.)));c=mix(c,vec3(.72,.90,.83),clamp(foam*.8+streak*.32*max(0.,n+.3),0.,.9));
-gl_FragColor=vec4(c,1.); #include <tonemapping_fragment>
+gl_FragColor=vec4(c,1.);
+#include <tonemapping_fragment>
 #include <colorspace_fragment>
-}`.replace(' #include','\\n#include')
+}`
 }));ocean.rotation.x=-Math.PI/2;scene.add(ocean);
 let seed=12345;function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 const foliage=[mat(0x456d45),mat(0x699647),mat(0x91aa58)];const roof=mat(0x99533d),plaster=mat(0xf2d6a2),plank=mat(0xb0875a),trim=mat(0xdbad57);
