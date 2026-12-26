@@ -1,4 +1,4 @@
-import { VERSION, WEATHER_LABELS, TREASURE_COUNT } from './config.js?v=0.6.11';
+import { VERSION, WEATHER_LABELS, TREASURE_COUNT } from './config.js?v=0.7.0';
 
 const anchor = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="4" r="2.2"/><path d="M12 6.5V21M7 10h10M3 14c0 4 4 7 9 7s9-3 9-7M3 14l-2 2m2-2 3 2m15-2 2 2m-2-2-3 2"/></svg>';
 const settings = prefix => `
@@ -28,7 +28,7 @@ export function createUI(container) {
         <p id="error" role="alert" hidden></p>
       </div>
       <div class="scene-caption" aria-hidden="true"><span class="scene-line"></span><span>GIÓ NAM<br><strong>Căng buồm ra khơi.</strong></span></div>
-      <footer class="menu-footer"><span><kbd>W A S D</kbd> hoặc <kbd>↑ ↓ ← →</kbd>: Lái tàu <span class="separator">·</span> <kbd>Phím cách</kbd>: Bắn <span class="separator">·</span> <kbd>M</kbd>: Hải đồ <span class="separator">·</span> <kbd>Esc</kbd>: Tạm dừng</span><span class="touch-copy">Hỗ trợ bàn phím và cảm ứng</span></footer>
+      <footer class="menu-footer"><span><kbd>W A S D</kbd> hoặc <kbd>↑ ↓ ← →</kbd>: Lái tàu <span class="separator">·</span> <kbd>Phím cách</kbd>: Bắn <span class="separator">·</span> <kbd>M</kbd>: Hải đồ <span class="separator">·</span> <kbd>E</kbd>: Sửa tàu <span class="separator">·</span> <kbd>Esc</kbd>: Tạm dừng</span><span class="touch-copy">Hỗ trợ bàn phím và cảm ứng</span></footer>
     </section>
     <header id="hud" hidden>
       <div class="hud-stats">
@@ -42,11 +42,12 @@ export function createUI(container) {
       <div id="map-panel" class="chart-panel">
         <div class="chart-heading"><span>HẢI ĐỒ</span><div class="chart-actions"><button id="map-zoom" type="button" aria-label="Chuyển sang hải đồ cận cảnh" aria-pressed="false">Toàn vùng</button><button id="map-toggle" aria-label="Phóng to hải đồ" aria-expanded="false">↗</button></div></div>
         <canvas id="minimap" aria-label="Hải đồ: tàu của bạn màu trắng, kho báu màu vàng, tàu địch màu đỏ"></canvas>
-        <div class="chart-legend"><span class="legend-ship">Tàu của bạn</span><span class="legend-treasure">Kho báu</span><span class="legend-enemy">Hải tặc</span></div>
+        <div class="chart-legend"><span class="legend-ship">Tàu của bạn</span><span class="legend-treasure">Kho báu</span><span class="legend-enemy">Hải tặc</span><span class="legend-port">Cảng</span></div>
         <div class="compass"><span id="bearing">N · 180°</span><span id="weather-label">Trời nắng</span></div>
       </div>
     </section>
     <div id="mission" class="mission" hidden><span class="mission-dot"></span><span id="mission-text">Thu thập ${TREASURE_COUNT} kho báu</span></div>
+    <button id="port-repair" class="glass-button" type="button" hidden aria-label="Sửa tàu tại cảng"></button>
     <div id="toast" role="status" aria-live="polite" hidden></div>
     <div id="touch" hidden aria-label="Điều khiển cảm ứng">
       <div class="dpad"><span></span><button data-key="up" aria-label="Tiến">↑</button><span></span><button data-key="left" aria-label="Rẽ trái">←</button><button data-key="down" aria-label="Lùi">↓</button><button data-key="right" aria-label="Rẽ phải">→</button></div>
@@ -84,8 +85,16 @@ export function createUI(container) {
       el('touch').hidden = !playing || !media.matches;
       el('end').hidden = menu || playing;
       el('toast').hidden = true;
+      el('port-repair').hidden=true;
       container.dataset.mode = mode;
       if (!playing) setMapExpanded(false);
+    },
+    port(port,offer){
+      const b=el('port-repair');b.hidden=!port;
+      if(!port)return;
+      b.disabled=!offer.ok;
+      const status={ready:'Sửa +'+offer.amount+' độ bền · E',moving:'Giảm tốc để sửa',used:'Đã sửa tàu',full:'Tàu nguyên vẹn'};
+      b.textContent=port.name+' · '+status[offer.reason];
     },
     stats(score, hp, points) {
       el('score').innerHTML = `${score} <em>/ ${TREASURE_COUNT}</em>`;

@@ -1,4 +1,4 @@
-export const VERSION = '0.6.11';
+export const VERSION = '0.7.0';
 export const WORLD_LIMIT = 112;
 export const PLAYER_RADIUS = 2.2;
 export const ISLANDS = [
@@ -16,6 +16,23 @@ export const TREASURE_SPAWNS = [
   [101,48],[55,96],[-53,97],[-101,52],
 ];
 export const TREASURE_COUNT=TREASURE_SPAWNS.length;
+export const PORT_SEEDS=Object.freeze([0,3,5,9,13,16,19]);
+export const PORTS=Object.freeze(ISLANDS.filter(i=>PORT_SEEDS.includes(i.seed)).map(i=>Object.freeze({
+  id:i.seed,name:['Bến Gió','Bến San Hô','Bến Dừa','Bến Cối Xay','Bến Ngọc','Bến Vịnh','Bến Hoàng Hôn'][PORT_SEEDS.indexOf(i.seed)],
+  x:i.x,z:i.z+coastlineRadius(i,Math.PI/2)+2.25
+})));
+export function nearestPort(x,z){
+  let nearest=null,best=6.7;
+  for(const p of PORTS){const distance=Math.hypot(x-p.x,z-p.z);if(distance<best){best=distance;nearest=p;}}
+  return nearest;
+}
+export function repairOffer(port,hp,speed,used){
+  if(!port)return {ok:false,reason:'far',amount:0};
+  if(used.has(port.id))return {ok:false,reason:'used',amount:0};
+  if(Math.abs(speed)>1.2)return {ok:false,reason:'moving',amount:0};
+  if(hp>=100)return {ok:false,reason:'full',amount:0};
+  return {ok:true,reason:'ready',amount:Math.min(35,100-hp)};
+}
 export const WEATHER_LABELS = {
   dawn: 'Bình minh', day: 'Trời nắng', sunset: 'Hoàng hôn', night: 'Ban đêm', storm: 'Mưa giông',
 };

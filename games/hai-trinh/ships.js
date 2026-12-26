@@ -415,6 +415,18 @@ function fixedModel(enemy) {
     mesh(g,coil,materials.brass,x,.95,z,.48,.48,.48,0,Math.PI/2);
     rope(g,[side*.48,1.01,1.66],[0,1.10,2.38],.019,materials.rope);
   }
+  // Metal cannon collars, breeching ropes and stern details are merged
+  // with existing materials; no per-fitting draw call.
+  for(const side of [-1,1])for(let i=0;i<3;i++){
+    const z=-.92+i*.64;
+    mesh(g,cylinder,materials.brass,side*1.21,.94,z,.115,.045,.115,0,0,Math.PI/2);
+    rope(g,[side*.58,1.09,z-.16],[side*.82,1.02,z+.17],.016);
+  }
+  for(const side of [-1,1]){
+    mesh(g,box,materials.timber,side*.53,1.04,-.43,.30,.13,.36);
+    mesh(g,box,materials.brass,side*.53,1.12,-.43,.30,.035,.075);
+    rope(g,[side*.55,1.05,1.08],[side*.79,1.25,1.27],.016);
+  }
   // Bow cannon matches the forward-firing gameplay.
   mesh(g, cylinder, materials.dark, 0, 1.14, 1.69, .11, .58, .11, Math.PI / 2);
   mesh(g, box, materials.timber, 0, 1.04, 1.48, .36, .16, .43);
@@ -485,9 +497,30 @@ export function createShip({ enemy = false } = {}) {
   root.userData.flag = flag;
   root.userData.phase = enemy ? 1.3 : 0;
   root.userData.animationFrame = 0;
+  root.userData.damageStage=0;
+  for(const sail of sails)sail.originalIndex=sail.mesh.geometry.index.clone();
   return root;
 }
 
+// Cosmetic sail tears only: preserve the original index, and rebuild
+// topology only when crossing a damage threshold, never every frame.
+export function setShipDamage(ship,fraction){
+  const stage=fraction<=.34?2:fraction<=.67?1:0;
+  if(ship.userData.damageStage===stage)return;
+  ship.userData.damageStage=stage;
+  for(const [k,sail] of ship.userData.sails.entries()){
+    if(sail.axis==='x'||(k!==1&&k!==3))continue;
+    const g=sail.mesh.geometry,src=sail.originalIndex.array,uv=g.attributes.uv,idx=[];
+    for(let i=0;i<src.length;i+=3){
+      const a=src[i],b=src[i+1],c=src[i+2],x=(uv.getX(a)+uv.getX(b)+uv.getX(c))/3,y=(uv.getY(a)+uv.getY(b)+uv.getY(c))/3;
+      const hole=(x-(k===1?.71:.29))**2+(y-.32)**2;
+      if(stage>=1&&k===1&&hole<.013)continue;
+      if(stage>=2&&(hole<.039||(y<.19+.07*Math.sin(x*31)&&x>.36&&x<.82)))continue;
+      idx.push(a,b,c);
+    }
+    g.setIndex(stage===0?sail.originalIndex.clone():idx);g.computeVertexNormals();
+  }
+}
 export function animateShip(ship, time, speed = 0, roughness = 0, steer = 0) {
   const { visual, sails, flag, phase } = ship.userData;
   if (!visual) return;
@@ -495,7 +528,7 @@ export function animateShip(ship, time, speed = 0, roughness = 0, steer = 0) {
   visual.position.y = Math.sin(time * 1.65 + phase) * .075 * sea;
   visual.rotation.x = Math.sin(time * 1.12 + phase) * .024 * sea;
   visual.rotation.z = Math.sin(time * 1.45 + phase) * .037 * sea + steer * Math.min(Math.abs(speed) / 10, 1) * -.05;
-  const breeze = .7 + Math.min(Math.abs(speed) / 10, 1) * .3 + Math.max(0, roughness) * .3;
+  const breeze = (.7 + Math.min(Math.abs(speed) / 10, 1) * .3 + Math.max(0, roughness) * .3)*(1-.09*(ship.userData.damageStage||0));
   ship.userData.animationFrame++;
   if(ship.userData.farCloth&&ship.userData.animationFrame%6!==0)return;
   for (const sail of sails) {

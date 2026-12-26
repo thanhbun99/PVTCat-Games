@@ -48,3 +48,8 @@ h1 span{letter-spacing:0}
 @media(any-pointer:coarse){.chart-panel{width:min(178px,42vw,calc(100dvh - 290px))}.chart-panel.expanded{width:min(360px,calc(100vw - 24px),calc(100dvh - 252px))}.mission{max-width:calc(100% - 210px)}}
 @media(max-height:600px) and (min-width:601px){.chart-panel{width:min(210px,calc(100dvh - 190px))}.chart-panel.expanded{width:min(460px,calc(100dvh - 190px),65vw)}.chart-legend{display:none}.mission{max-width:calc(100% - 460px)}}
 @media(max-height:420px) and (any-pointer:coarse){.chart-panel{width:clamp(110px,calc(100dvh - 200px),150px)}.chart-panel.expanded{width:min(280px,calc(100dvh - 190px),55vw)}.chart-legend{display:none}}
+
+/* Port interaction appears only within reach, separate from the chart. */
+#port-repair{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(112px,calc(env(safe-area-inset-top) + 104px));max-width:calc(100% - 48px);font-size:12px;padding:10px 13px}
+#port-repair:disabled{opacity:.82;cursor:default}.chart-legend .legend-port:before{background:#80d2d7;border-radius:1px}
+@media(max-width:600px){#port-repair{left:10px;top:max(86px,calc(env(safe-area-inset-top) + 78px));max-width:calc(100% - 20px);font-size:11px;min-height:36px}}

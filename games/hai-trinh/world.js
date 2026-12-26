@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.11';
+import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.7.0';
 
 // Every island uses the same coastline as the water shader and navigation code.
 // Small props are collected into instanced batches, instead of hundreds of draws.
@@ -76,7 +76,17 @@ function surface(island, x, z) {
   const ridge=.24*Math.sin(x*.48+z*.31+island.seed)*Math.cos(z*.39-x*.21);
   const relief=.11*Math.sin(x*1.14-z*.63+island.seed*.7);
   const shoulder=.17*Math.cos(angle*3+island.seed*.8);
-  return .11+rise*hill+form*rise*q*2.1+envelope*(ridge+relief+shoulder)*Math.min(1.4,island.r/8);
+  // Three distinct inland profiles; the coast and collision footprint remain
+  // unchanged. Harbour islands retain gentle terrain around their buildings.
+  const harbor=[0,3,5,9,13,16,19].includes(island.seed);
+  const rocky=[1,4,6,10,12,14,18].includes(island.seed);
+  const axis=angle-island.seed*1.17;
+  const spine=Math.pow(.5+.5*Math.cos(axis*2+.45*Math.sin(axis*3)),2);
+  const terraces=Math.sin((1-q)*12+Math.cos(axis)*1.6)*.5+.5;
+  const shape=rocky?1.12*spine+.25*terraces:harbor?.19*Math.cos(axis*2):.46*Math.cos(axis*2)+.18*Math.sin(axis*5);
+  const inland=Math.sin(Math.PI*q)*T.MathUtils.smoothstep(1-q,.12,.43);
+  const height=.11+rise*hill+form*rise*q*2.1+envelope*(ridge+relief+shoulder)*Math.min(1.4,island.r/8)+inland*shape*(rocky?1.6:1);
+  return Math.max(.065,height);
 }
 
 function terrain(island, ultra=false) {
@@ -98,8 +108,8 @@ function terrain(island, ultra=false) {
       const q=rings[ring],inland=T.MathUtils.smoothstep(1-q,.045,.24);
       const hx=surface(island,x+.20,z)-surface(island,x-.20,z),hz=surface(island,x,z+.20)-surface(island,x,z-.20);
       const slope=Math.hypot(hx,hz)/.4;
-      const cliff=T.MathUtils.smoothstep(slope,.45,.95)*T.MathUtils.smoothstep(1-q,.10,.26)*(.32+.45*patch2);
-      const vegetation=grass.clone().lerp(hill,patch*.40).lerp(dryGrass,patch2*patch2*.19).lerp(exposed,cliff);
+      const cliff=T.MathUtils.smoothstep(slope,.39,.90)*T.MathUtils.smoothstep(1-q,.10,.26)*(.37+.54*patch2);
+      const vegetation=grass.clone().lerp(hill,patch*.46).lerp(dryGrass,patch2*patch2*.25).lerp(exposed,cliff);
       const c=ring===0?wetSand.clone():q>=.980?shore.clone():shore.clone().lerp(vegetation,inland);
       c.multiplyScalar(.91+.12*patch+.055*patch2);
       colors.push(c.r, c.g, c.b);
@@ -370,39 +380,78 @@ function batchStatic(source, destination) {
   }
 }
 
-function waterfall(staticParent, animatedParent, island) {
-  const x = -island.r * .15, z = island.r * .43;
-  const y = surface(island, x, z);
-  put(staticParent, stone, mats.stone, x, y + .62, z, 1.5, 1.9, 1.0, -.2);
-  put(staticParent, stone, mats.paleStone, x - 1.0, y + .20, z + .10, .7, 1.15, .7, .5);
-  const flow = new T.ShaderMaterial({
-    transparent: true, depthWrite: false, side: T.DoubleSide,
-    uniforms: { time: { value: 0 } },
-    vertexShader: `varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-    fragmentShader: `varying vec2 vUv; uniform float time;
-      void main(){float bands=sin(vUv.x*52.0+sin(vUv.y*16.0+time*4.0))*0.5+0.5;
-      float rush=sin(vUv.y*42.0+time*11.0+vUv.x*4.0)*0.5+0.5;
-      float edge=smoothstep(0.0,0.12,vUv.x)*smoothstep(0.0,0.12,1.0-vUv.x);
-      gl_FragColor=vec4(mix(vec3(.27,.65,.64),vec3(.85,.96,.85),bands*.65+rush*.16),edge*.86);
+// The stream follows the island slope, spilling over a raised rocky lip.
+const FALL_SEEDS=[4,10,14];
+function fallAxis(island){return island.seed===4?1.91:island.seed===10?1.13:2.28;}
+function fallClear(island,x,z,pad=0){
+  if(!FALL_SEEDS.includes(island.seed))return true;
+  const a=fallAxis(island),u=x*Math.cos(a)+z*Math.sin(a),v=-x*Math.sin(a)+z*Math.cos(a),r=coastlineRadius(island,a);
+  return !(u>r*.22-pad&&u<r*.86+pad&&Math.abs(v)<1.02+pad);
+}
+function waterfall(staticParent,animatedParent,island){
+  const a=fallAxis(island),cs=Math.cos(a),sn=Math.sin(a),r=coastlineRadius(island,a);
+  const v=[],uv=[],idx=[],rows=20,cols=6,clock={value:0};
+  const center=t=>{const along=r*(.34+.42*t),bend=.19*Math.sin(t*Math.PI*1.3);return {x:cs*along-sn*bend,z:sn*along+cs*bend};};
+  const first=center(0);
+  // Rock supports on either side leave the flowing channel unobstructed.
+  for(const sign of [-1,1])for(let i=0;i<3;i++){
+    const p=center(.07+i*.22),x=p.x-sn*sign*.64,z=p.z+cs*sign*.64,y=surface(island,x,z);
+    put(staticParent,cliffShape,i%2?mats.slate:mats.stone,x,y+.33,z,.56,.63+.18*(2-i),.65,a);
+  }
+  for(let i=0;i<=rows;i++){
+    const t=i/rows,p=center(t),width=.38+.25*t+.06*Math.sin(t*7);
+    for(let j=0;j<=cols;j++){
+      const side=j/cols*2-1,x=p.x-sn*side*width,z=p.z+cs*side*width;
+      const lip=1.12*(1-T.MathUtils.smoothstep(t,.12,.62));
+      const y=surface(island,x,z)+.085+lip+.035*Math.cos(side*Math.PI);
+      v.push(x,y,z);uv.push(j/cols,1-t);
+    }
+    if(i<rows)for(let j=0;j<cols;j++){const k=i*(cols+1)+j,b=k+1,c=k+cols+1,e=c+1;idx.push(k,b,c,b,e,c);}
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
+  const flow=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{time:clock},
+    vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 vUv;uniform float time;
+      void main(){
+        float x=vUv.x,y=vUv.y;
+        float edge=smoothstep(0.,.15,x)*smoothstep(0.,.15,1.-x);
+        float a=sin(x*42.+sin(y*11.+time*2.1)*1.3);
+        float b=sin(x*77.+sin(y*25.+time*4.)*.7);
+        float rush=sin(y*41.+time*10.+x*7.)*.5+.5;
+        float streak=smoothstep(.22,.86,a*.34+b*.22+.44)*(.55+.45*rush);
+        float splash=1.-smoothstep(.0,.20,y);
+        vec3 color=mix(vec3(.20,.49,.48),vec3(.85,.96,.91),clamp(.24+streak*.67+splash*.22,0.,1.));
+        gl_FragColor=vec4(color,edge*(.66+.23*streak));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`});
+  const sheet=new T.Mesh(geo,flow);sheet.position.set(island.x,0,island.z);sheet.renderOrder=1;animatedParent.add(sheet);
+  const p=center(1),poolGeo=new T.CircleGeometry(1,32,1).rotateX(-Math.PI/2),pos=poolGeo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=p.x+pos.getX(i)*.97,z=p.z+pos.getZ(i)*.78;
+    pos.setXYZ(i,x,surface(island,x,z)+.095,z);
+  }
+  pos.needsUpdate=true;poolGeo.computeBoundingSphere();
+  const poolMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{time:clock},
+    vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 vUv;uniform float time;void main(){
+      vec2 p=vUv*2.-1.;float r=length(p);
+      float rings=pow(.5+.5*sin(r*28.-time*6.+sin(atan(p.y,p.x)*5.)*.35),4.);
+      float foam=(1.-smoothstep(.08,.70,r))*(.36+.28*sin(p.x*24.+time*3.)*sin(p.y*18.-time*4.));
+      vec3 c=mix(vec3(.20,.53,.49),vec3(.88,.96,.92),clamp(foam+rings*.24,0.,1.));
+      gl_FragColor=vec4(c,(1.-smoothstep(.60,1.,r))*.75);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-      }`,
-  });
-  const sheet = new T.Mesh(new T.PlaneGeometry(.96, 2.05), flow);
-  sheet.position.set(island.x + x, y + .67, island.z + z + .87);
-  animatedParent.add(sheet);
-  const pool = new T.Mesh(new T.CircleGeometry(.85, 20), new T.MeshBasicMaterial({ color: 0x7fc4af, transparent: true, opacity: .7, depthWrite: false }));
-  pool.rotation.x = -Math.PI / 2;
-  pool.position.set(island.x + x, y - .34, island.z + z + 1.0);
-  animatedParent.add(pool);
-  return { sheet, pool, flow };
+    }`});
+  const pool=new T.Mesh(poolGeo,poolMaterial);pool.position.set(island.x,0,island.z);pool.renderOrder=2;animatedParent.add(pool);
+  return {sheet,pool,clock};
 }
 
 // Small deterministic detail map shared by all island meshes.
 function terrainTexture(){
   const size=128,bytes=new Uint8Array(size*size*4),rand=seeded(912);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const i=(y*size+x)*4,shade=Math.round(220+18*rand()+6*Math.sin(x*Math.PI/16+Math.sin(y*Math.PI/32))*Math.cos(y*Math.PI/8));
+    const i=(y*size+x)*4,shade=Math.round(216+17*rand()+9*Math.sin(x*Math.PI/16+Math.sin(y*Math.PI/32)*1.7)*Math.cos(y*Math.PI/8)+5*Math.cos((x+y)*Math.PI/16));
     bytes[i]=bytes[i+1]=bytes[i+2]=shade;bytes[i+3]=255;
   }
   const t=new T.DataTexture(bytes,size,size,T.RGBAFormat);
@@ -439,7 +488,7 @@ export function createWorld(scene) {
   const detailSource=new T.Group(),details=new T.Group();root.add(details);
   const forestRecords=[],forestRoot=new T.Group();root.add(forestRoot);
   let forestRich=null;
-  let falls = null;
+  const falls=[];
   const terrainMeshes=[];let ultraDetails=null,ultraTerrain=null;
   const terrainMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,map:terrainTexture(),flatShading:false});
 
@@ -455,16 +504,17 @@ export function createWorld(scene) {
     const settlement = [0,3,5,9,13,16,19].includes(island.seed);
     const treeCount=settlement?20:30;
     const buildings=villageLayout(island,settlement);
-    const clearLand=(x,z,pad=0)=>buildings.every(b=>Math.hypot(x-b.x,z-b.z)>b.radius+pad)&&(!settlement||z<.2||Math.abs(x)>.72+pad);
+    const clearLand=(x,z,pad=0)=>fallClear(island,x,z,pad)&&buildings.every(b=>Math.hypot(x-b.x,z-b.z)>b.radius+pad)&&(!settlement||z<.2||Math.abs(x)>.72+pad);
     const forest=groupAt(forestRoot,island.x,0,island.z),treePositions=[];
-    for (let i = 0; i < treeCount*2 && treePositions.length<treeCount; i++) {
-      const a = rand() * TAU, r = coastlineRadius(island,a) * (.22 + rand() * .53);
+    for (let i = 0; i < treeCount*3 && treePositions.length<treeCount; i++) {
+      const grove=(i%3)*TAU/3+island.seed*.97;
+      const a=i%5===0?rand()*TAU:grove+(rand()-.5)*1.42, r = coastlineRadius(island,a) * (.22 + rand() * .53);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       // Leave space for houses near the southern side of settlement islands.
       if(!clearLand(x,z,.85))continue;
       if ([1,9,16].includes(island.seed)&&Math.hypot(x+.8,z+.3)<2.6)continue;
       if ([3,6,11,15,18].includes(island.seed)&&Math.hypot(x+.2,z+.8)<1.9)continue;
-      const scale=.67+rand()*.63,angle=rand()*TAU,palm=i%3===0||r>island.r*.65;
+      const scale=.60+rand()*.80,angle=rand()*TAU,palm=i%4===0||r>island.r*.65;
       if(treePositions.some(t=>Math.hypot(x-t.x,z-t.z)<.60*(scale+t.scale)))continue;
       treePositions.push({x,z,scale,angle,palm,y:surface(island,x,z)});
     }
@@ -557,11 +607,36 @@ export function createWorld(scene) {
           put(g,box,mats.dark,x,2.07,coast-.28,.24,.065,.24);
         }
       }
+      // Pier furniture and small moored fishing craft are inside the existing
+      // pier clearance; no new navigation obstacle or moving boat AI.
+      const boatSide=island.seed%2?1:-1,bx=boatSide*1.42,bz=coast+1.40;
+      put(g,rockShape,mats.timber,bx,.08,bz,.43,.27,.87,0);
+      put(g,box,mats.deck,bx,.27,bz,.53,.07,1.10);
+      put(g,box,mats.timber,bx,.34,bz-.30,.58,.10,.12);
+      put(g,box,mats.timber,bx,.34,bz+.32,.58,.10,.12);
+      for(const side of [-1,1]){
+        put(g,cylinder,mats.bark,side*.77,.78,coast+1.80,.095,.64,.095);
+        put(g,box,mats.deck,side*.77,1.10,coast+1.80,.22,.07,.22);
+      }
       jetty(g,island,obstacles);
     }
     if ([1,9,16].includes(island.seed)) rotors.push(windmill(g, root, island, -.8, -.3));
     if ([3,6,11,15,18].includes(island.seed)) lighthouse(g, -.2, surface(island, -.2, -.8), -.8);
-    if (island.seed === 4) falls = waterfall(g, root, island);
+    if(FALL_SEEDS.includes(island.seed))falls.push(waterfall(g,root,island));
+    // Ruined stone arches, confined to unoccupied inland terrain.
+    if([2,7,12,17].includes(island.seed)){
+      const a=island.seed*1.37,rr=coastlineRadius(island,a)*.36,x=Math.cos(a)*rr,z=Math.sin(a)*rr;
+      if(clearLand(x,z,1.15)&&!treePositions.some(t=>Math.hypot(x-t.x,z-t.z)<1.5)){
+        const y=surface(island,x,z),ruin=groupAt(g,x,y,z,a);
+        for(const side of [-1,1]){
+          put(ruin,box,mats.limestone,side*.63,.58,0,.37,1.16,.52);
+          put(ruin,box,mats.slate,side*.63,.09,0,.53,.18,.66);
+          put(ruin,box,mats.paleStone,side*.63,1.20,0,.49,.20,.63);
+        }
+        put(ruin,box,mats.limestone,0,1.40,0,1.70,.31,.50);
+        put(ruin,rockShape,mats.ivy,-.60,.95,.27,.25,.50,.23);
+      }
+    }
     if (island.seed === 2 || island.seed === 7) {
       for (let i = 0; i < 3; i++) put(g, stone, mats.stone, -1.2 + i * 1.1, surface(island, 0, -1.0) + .3, -1.0,
         1.1 + rand() * .3, 1.45 + rand() * .9, 1.2, rand() * TAU);
@@ -603,8 +678,8 @@ export function createWorld(scene) {
     m.position.set(Math.cos(a)*dist,-.2,Math.sin(a)*dist);m.scale.y=1.6;distant.add(m);
   }
 
-  // Six gull silhouettes share one dynamic line buffer.
-  const birdPositions = new Float32Array(6 * 4 * 3);
+  // Two flocks of gulls share one dynamic line buffer.
+  const birdPositions = new Float32Array(12 * 4 * 3);
   const birdGeometry = new T.BufferGeometry();
   birdGeometry.setAttribute('position', new T.BufferAttribute(birdPositions, 3));
   const birds = new T.LineSegments(birdGeometry, new T.LineBasicMaterial({ color: 0xf6e8cd }));
@@ -619,7 +694,7 @@ export function createWorld(scene) {
     const stoneMat=material(0x74796d,{flatShading:false}),plantMat=material(0x557c45,{flatShading:false}),plantLight=material(0x749450,{flatShading:false});
     for(const island of ISLANDS){
       const random=seeded(island.seed+710),g=groupAt(source,island.x,0,island.z),settlement=[0,3,5,9,13,16,19].includes(island.seed);
-      const buildings=villageLayout(island,settlement),clear=(x,z,pad)=>buildings.every(b=>Math.hypot(x-b.x,z-b.z)>b.radius+pad)&&(!settlement||z<.2||Math.abs(x)>.72+pad);
+      const buildings=villageLayout(island,settlement),clear=(x,z,pad)=>fallClear(island,x,z,pad)&&buildings.every(b=>Math.hypot(x-b.x,z-b.z)>b.radius+pad)&&(!settlement||z<.2||Math.abs(x)>.72+pad);
       for(let i=0;i<30;i++){
         const a=random()*TAU,r=coastlineRadius(island,a)*(.39+random()*.44),x=Math.cos(a)*r,z=Math.sin(a)*r;
         if(!clear(x,z,.40))continue;
@@ -647,11 +722,11 @@ export function createWorld(scene) {
     setNightLight(amount){mats.window.emissiveIntensity=.22+1.65*Math.max(0,Math.min(1,amount));},
     update(dt, time) {
       for (const rotor of rotors) rotor.rotation.z = -time * .38;
-      if (falls) falls.flow.uniforms.time.value = time;
+      for(const fall of falls)fall.clock.value=time;
       if (quality === 'low') return;
-      for (let i = 0; i < 6; i++) {
-        const a = time * .13 + i * 1.17;
-        const x = Math.cos(a) * 17 + 10, z = Math.sin(a) * 12 - 15;
+      for (let i = 0; i < 12; i++) {
+        const a = time * .13 + i * 1.17,anchor=ISLANDS[i<6?1:13];
+        const x = Math.cos(a) * 17 + anchor.x, z = Math.sin(a) * 12 + anchor.z;
         const y = 8.5 + Math.sin(time * .4 + i) * 1.3;
         const flap = Math.sin(time * 4.4 + i) * .24;
         const bx = Math.sin(a) * .62, bz = -Math.cos(a) * .62;
@@ -669,7 +744,7 @@ export function createWorld(scene) {
       terrainMeshes.forEach((m,i)=>{m.geometry=level==='ultra'?ultraTerrain[i]:normalTerrain[i];});
       birds.visible = level !== 'low';
       details.visible=level!=='low';distant.visible=level!=='low';
-      if (falls) { falls.sheet.visible = true; falls.pool.visible = level !== 'low'; }
+      for(const fall of falls){fall.sheet.visible=true;fall.pool.visible=level!=='low';}
     },
   };
 }

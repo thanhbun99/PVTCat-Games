@@ -1,5 +1,5 @@
 /** Keyboard and multitouch input, independent from the game state machine. */
-export function createControls({ surface, buttons = [], onPause = () => {}, onMap = () => {} }) {
+export function createControls({ surface, buttons = [], onPause = () => {}, onMap = () => {}, onRepair = () => {} }) {
   const bindings = new Map([
     ['KeyW', 'up'], ['ArrowUp', 'up'], ['KeyS', 'down'], ['ArrowDown', 'down'],
     ['KeyA', 'left'], ['ArrowLeft', 'left'], ['KeyD', 'right'], ['ArrowRight', 'right'],
@@ -68,6 +68,7 @@ export function createControls({ surface, buttons = [], onPause = () => {}, onMa
       if (!event.repeat) { event.preventDefault(); onMap(); }
       return;
     }
+    if(event.code==='KeyE'){event.preventDefault();if(!event.repeat)onRepair();return;}
     if (!bindings.has(event.code)) return;
     // A focused menu/HUD button keeps its native Space activation. It never
     // fires a cannon at the same time as activating that button.

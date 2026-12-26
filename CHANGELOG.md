@@ -1,5 +1,12 @@
 # Changelog — Hải Trình
 
+## Alpha 0.7.0 — Thế giới sống
+
+- Địa hình nội đảo đa dạng, thực vật theo cụm, ba dòng thác có chân thác động; cảng có thêm vật dụng và thuyền neo, di tích ở đảo phù hợp.
+- Chi tiết pháo/boong, rách buồm theo độ bền và đạn dễ nhìn hơn; hải tặc tuần tra ngoài vùng truy đuổi.
+- Bảy cảng sửa tàu một lần mỗi chuyến, tối đa 35 độ bền; ký hiệu cảng trên hải đồ.
+- Giữ nguyên camera, mặt biển, đường bờ, điểm, vị trí kho báu và sát thương; không thêm thư viện hoặc tài nguyên ngoài.
+
 ## Alpha 0.6.11 — Sóng biển nhiều lớp
 
 - Tăng biên độ sóng vừa phải; đỉnh và hõm có chiều sâu, gợn đa hướng biến thiên theo thời tiết.

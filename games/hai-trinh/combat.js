@@ -234,11 +234,11 @@ export function createCombat(scene, {
     for (const shot of shots) {
       if (!shot.active) continue;
       transform.position.set(shot.x, 0.83, shot.z);
-      transform.rotation.set(0, 0, 0);
-      transform.scale.set(1, 1, 1);
+      transform.rotation.set(0,Math.atan2(shot.dx,shot.dz),0);
+      transform.scale.set(1.14,1.14,1.65);
       transform.updateMatrix();
       shotMesh.setMatrixAt(shotCount, transform.matrix);
-      color.set(shot.hostile ? 0xb35b39 : 0x302a25);
+      color.set(shot.hostile ? 0xe9a062 : 0x746550);
       shotMesh.setColorAt(shotCount, color);
       shotCount++;
     }

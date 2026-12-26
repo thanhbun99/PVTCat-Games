@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.11';
-import { createUI } from './ui.js?v=0.6.11';
-import { createWorld } from './world.js?v=0.6.11';
-import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.11';
-import { createOcean } from './ocean.js?v=0.6.11';
-import { createWeather } from './weather.js?v=0.6.11';
-import { createCombat } from './combat.js?v=0.6.11';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, PORTS, nearestPort, repairOffer, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.7.0';
+import { createUI } from './ui.js?v=0.7.0';
+import { createWorld } from './world.js?v=0.7.0';
+import { createShip, animateShip, setShipQuality, setShipNightLight, setShipDamage } from './ships.js?v=0.7.0';
+import { createOcean } from './ocean.js?v=0.7.0';
+import { createWeather } from './weather.js?v=0.7.0';
+import { createCombat } from './combat.js?v=0.7.0';
 import { createControls } from './controls.js';
-import { createAudio } from './audio.js?v=0.6.11';
-import { createMinimap } from './minimap.js?v=0.6.11';
+import { createAudio } from './audio.js?v=0.7.0';
+import { createMinimap } from './minimap.js?v=0.7.0';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -81,18 +81,19 @@ export async function bootGame() {
   let mode = 'menu', exploring = false, score = 0, hp = 100, points = 0;
   let heading = Math.PI, speed = 0, cooldown = 0, simTime = 0, time = 0;
   let damageFlash = 0, stopped = false, requestId, rng = seededRandom();
+  const repairedPorts=new Set();
   const cameraTarget = new T.Vector3(), cameraPosition = new T.Vector3();
   const combat = createCombat(scene, {
     blocked,
     onFire(hostile) { if (!hostile) audio.play('cannon'); },
     onPlayerHit(damage) {
       if (mode !== 'play' || hp <= 0) return;
-      hp = Math.max(0, hp - damage); damageFlash = .7; audio.play('hit');
+      hp = Math.max(0, hp - damage); setShipDamage(player,hp/100);damageFlash = .7; audio.play('hit');
       ui.stats(score, hp, points);
     },
     onEnemyHit(enemy, damage) {
       if (mode !== 'play' || enemy.hp <= 0) return;
-      enemy.hp = Math.max(0, enemy.hp - damage);
+      enemy.hp = Math.max(0, enemy.hp - damage);setShipDamage(enemy.ship,enemy.hp/3);
       if (enemy.hp === 0) {
         enemy.sinking = .01;
         combat.burst(new T.Vector3(enemy.ship.position.x,1.15,enemy.ship.position.z), 'explosion'); audio.play('explosion');
@@ -106,7 +107,21 @@ export async function bootGame() {
     buttons: container.querySelectorAll('[data-key]'),
     onPause: togglePause,
     onMap: () => { if (mode === 'play') ui.toggleMap(); },
+    onRepair:repairAtPort,
   });
+
+  function repairAtPort(){
+    if(mode!=='play')return;
+    const port=nearestPort(player.position.x,player.position.z),offer=repairOffer(port,hp,speed,repairedPorts);
+    if(!offer.ok){ui.toast({far:'Hãy đến gần cầu cảng.',used:'Bến này đã sửa tàu trong chuyến đi.',moving:'Giảm tốc độ trước khi sửa tàu.',full:'Tàu đang nguyên vẹn.'}[offer.reason]);return;}
+    hp+=offer.amount;repairedPorts.add(port.id);setShipDamage(player,hp/100);ui.stats(score,hp,points);
+    ui.toast(port.name+' · +'+offer.amount+' độ bền');updatePort();
+  }
+  function updatePort(){
+    const port=nearestPort(player.position.x,player.position.z),offer=repairOffer(port,hp,speed,repairedPorts);
+    ui.port(port,offer);
+  }
+  ui.el('port-repair').onclick=()=>{repairAtPort();renderer.domElement.focus({preventScroll:true});};
 
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* Settings still work in memory. */ } }
   function applyPixelRatio() {
@@ -155,10 +170,10 @@ export async function bootGame() {
   }
   function clearRound() {
     score = 0; hp = 100; points = 0; speed = 0; cooldown = 0; simTime = 0; damageFlash = 0;
-    heading = Math.PI; rng = seededRandom(94721); combat.clear(); controls.clear(); ocean.resetWakes();
+    heading = Math.PI; rng = seededRandom(94721); combat.clear(); controls.clear(); ocean.resetWakes();repairedPorts.clear();setShipDamage(player,1);
     player.position.set(0, 0, 0); player.rotation.set(0, heading, 0); player.visible = true;
     for (const enemy of enemies) {
-      enemy.hp = 3; enemy.cooldown = 2 + rng(); enemy.sinking = 0; enemy.speed = 0;
+      enemy.hp = 3; enemy.cooldown = 2 + rng(); enemy.sinking = 0; enemy.speed = 0;setShipDamage(enemy.ship,1);
       enemy.heading = Math.atan2(-enemy.x, -enemy.z);
       enemy.ship.position.set(enemy.x, 0, enemy.z);
       enemy.ship.rotation.set(0, enemy.heading, 0);
@@ -291,6 +306,20 @@ export async function bootGame() {
         if (distance < 20 && enemy.cooldown <= 0 && Math.abs(angleDelta(aim, enemy.heading)) < .22) {
           combat.fire(enemy.ship, enemy.heading, true); enemy.cooldown = 2.7 + rng();
         }
+      } else {
+        // Deterministic local patrol and return to spawn after pursuit.
+        const phase=simTime*.115+enemy.x*.07,tx=enemy.x+Math.cos(phase)*5.5,tz=enemy.z+Math.sin(phase)*5.5;
+        const wanted=Math.atan2(tx-p.x,tz-p.z),prevX=p.x,prevZ=p.z;
+        if(Math.hypot(tx-p.x,tz-p.z)>1.3){
+          for(const offset of [0,.65,-.65,1.3,-1.3,Math.PI]){
+            const a=wanted+offset;
+            if(canMove(enemy.ship,p.x+Math.sin(a)*3,p.z+Math.cos(a)*3,PLAYER_RADIUS)){
+              enemy.heading+=clamp(angleDelta(a,enemy.heading),-dt*.85,dt*.85);
+              tryMove(enemy.ship,enemy.heading,1.45*dt,PLAYER_RADIUS);break;
+            }
+          }
+        }
+        enemy.speed=dt>0?Math.hypot(p.x-prevX,p.z-prevZ)/dt:0;
       }
       enemy.ship.rotation.y = enemy.heading;
       enemy.ship.userData.farCloth=distance>55;
@@ -389,6 +418,7 @@ export async function bootGame() {
         if (uiTime > .15) {
           const degrees = ((180 - heading * 180 / Math.PI) % 360 + 360) % 360;
           const names = ['B', 'ĐB', 'Đ', 'ĐN', 'N', 'TN', 'T', 'TB'];
+          updatePort();
           ui.el('bearing').textContent = `${names[Math.round(degrees / 45) % 8]} · ${Math.round(degrees)}°`;
           uiTime = 0;
         }
@@ -439,6 +469,7 @@ export async function bootGame() {
     snapshot: () => ({ mode, exploring, score, hp, points, speed: +speed.toFixed(3), heading,
       player: { x: +player.position.x.toFixed(3), z: +player.position.z.toFixed(3) },
       quality: settings.quality, weather: settings.weather, audio: audio.enabled,
+      ports:PORTS.length,repairedPorts:repairedPorts.size,
       activeShots: combat.activeShots, activeEffects:combat.activeEffects, enemyCount: enemies.filter(e => e.hp > 0 && e.ship.visible).length,
       renderCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,

@@ -1,4 +1,4 @@
-import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.11';
+import { ISLANDS, WORLD_LIMIT, PORTS, coastlineRadius } from './config.js?v=0.7.0';
 
 // Draw terrain once at 2x resolution; redraw moving symbols at only 10 Hz.
 export function createMinimap(canvas){
@@ -17,6 +17,11 @@ export function createMinimap(canvas){
     for(let i=0;i<=64;i++){const a=i/64*Math.PI*2,r=coastlineRadius(island,a),x=island.x+Math.cos(a)*r,z=island.z+Math.sin(a)*r;i?bg.lineTo(x,z):bg.moveTo(x,z);}
     bg.closePath();bg.fillStyle='#769d7a';bg.fill();bg.strokeStyle='#d5c38b';bg.lineWidth=.9;bg.stroke();
     bg.fillStyle='#345e51';bg.beginPath();bg.ellipse(island.x,island.z,island.r*.53,island.r*.47,.35,0,Math.PI*2);bg.fill();
+  }
+  // Port icons are part of the cached chart, not another per-frame pass.
+  for(const port of PORTS){
+    bg.fillStyle='#80d2d7';bg.strokeStyle='#153940';bg.lineWidth=.55;
+    bg.fillRect(port.x-1.6,port.z-1.6,3.2,3.2);bg.strokeRect(port.x-1.6,port.z-1.6,3.2,3.2);
   }
   bg.restore();
   let elapsed=.2,near=false;
