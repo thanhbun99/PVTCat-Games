@@ -1,10 +1,10 @@
 {
   "name": "pvtcat-thanh-lang",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "type": "module",
   "scripts": {
     "check": "node verify.mjs",
-    "test": "node simulation.test.mjs && node presentation.test.mjs && node blender-art.test.mjs"
+    "test": "node simulation.test.mjs && node presentation.test.mjs && node blender-art.test.mjs && node terrain-art.test.mjs"
   }
 }

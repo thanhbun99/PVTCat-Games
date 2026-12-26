@@ -16,7 +16,7 @@ export async function loadLivingArt(T){
  const joints=['body','head','arm_L','arm_R','forearm_L','forearm_R','leg_L','leg_R','shin_L','shin_R'];
  const kit={count:0,expected:5,rigged:0,person(kind){const source=models.get(kind);if(!source||!skeletonClone)return null;
   const g=skeletonClone(source),bones={};g.traverse(o=>{if(o.isBone)bones[o.name]=o;});
-  if(!joints.every(n=>bones[n]))return null;return {g,bones};
+  if(!joints.every(n=>bones[n]))return null;const rest={};for(const name of joints)rest[name]=bones[name].quaternion.clone();return {g,bones,rest};
  },tree(kind){return models.get(kind)||null;}};
  try{
   const base=new URL('./assets/living/',import.meta.url);

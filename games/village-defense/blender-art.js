@@ -1,5 +1,5 @@
 // Load only the original Blender kit. The existing renderer remains a safe fallback.
-import {DEF} from './simulation.js?v=0.5.2';
+import {DEF} from './simulation.js?v=0.5.3';
 const LIMIT=4*1024*1024, TOTAL=20*1024*1024;
 const EXPECTED=['house-a.glb','house-b.glb','hall-a.glb','barracks-a.glb','tower-a.glb','wall-a.glb','lumber-a.glb','quarry-a.glb','farm-a.glb'];
 export function validateManifest(doc){

@@ -5,6 +5,7 @@ game drives joint poses from simulation time, preserving pause/speed.
 import argparse, json, math, random, struct, hashlib, sys
 from pathlib import Path
 import bpy
+import numpy as np
 from mathutils import Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import build_kit as B
@@ -25,6 +26,56 @@ def palette(kind):
     B.M={k:B.material(k,c,rough=.56 if k=='iron' else .94,metal=.5 if k=='iron' else 0) for k,c in colors.items()}
     for k in ('leaf1','leaf2','leaf3'):
         B.M[k].use_backface_culling=False
+    if kind in ('civil','guard','enemy'):
+        # A small woven-cloth color map replaces the plastic uniform surface.
+        n=128
+        y,x=np.mgrid[0:n,0:n]
+        noise=np.random.default_rng(832).random((n,n))
+        weave=.91+.08*np.sin(x*np.pi/2)*np.sin(y*np.pi/2)+.07*(noise-.5)
+        rgb=np.asarray(colors['cloth'],dtype=np.float32)[None,None,:]*weave[:,:,None]
+        image=B.packed_image('Woven wool',rgb)
+        m=B.M['cloth'];node=m.node_tree.nodes.new('ShaderNodeTexImage');node.image=image
+        m.node_tree.links.new(node.outputs['Color'],m.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
+    else:
+        foliage_atlas(kind)
+
+def foliage_atlas(kind):
+    # Original RGBA twig/leaf cluster. Many little leaves share one polygon card.
+    # This avoids the oversized solid diamonds of the previous tree canopy.
+    n=256; yy,xx=np.mgrid[0:n,0:n].astype(np.float32)/n-.5
+    rgba=np.zeros((n,n,4),dtype=np.float32);rgba[:,:,:3]=(.20,.30,.10)
+    r=random.Random(995 if kind=='oak' else 413)
+    def paint(cx,cy,a,length,width,col):
+        u=(xx-cx)*math.cos(a)+(yy-cy)*math.sin(a)
+        v=-(xx-cx)*math.sin(a)+(yy-cy)*math.cos(a)
+        # Tapered leaf silhouette, subtly lobed oak edge and a lighter vein.
+        lobes=1+.12*np.cos(u/length*math.pi*6) if kind=='oak' else 1
+        shape=(u/length)**2+(v/(width*lobes))**2
+        alpha=np.clip((1-shape)*12,0,1)
+        vein=np.exp(-np.abs(v)/.003)*.10
+        shade=np.clip(.87+.16*np.cos(u/length*2)+vein,.65,1.18)
+        hit=alpha>rgba[:,:,3]
+        rgba[hit,:3]=np.asarray(col)[None,:]*shade[hit,None]
+        rgba[:,:,3]=np.maximum(rgba[:,:,3],alpha)
+    for i in range(7):
+        a=i*math.tau/7+.25
+        for j in range(1,5):
+            dist=.065+j*.058;cx=math.cos(a)*dist;cy=math.sin(a)*dist
+            for sign in (-1,1):
+                angle=a+sign*(.7 if kind=='oak' else 1.12)
+                col=r.choice(((.24,.39,.115),(.32,.44,.17),(.17,.30,.095),(.36,.46,.18)))
+                paint(cx+math.cos(angle)*.026,cy+math.sin(angle)*.026,angle,r.uniform(.055,.078),r.uniform(.022,.035) if kind=='oak' else .012,col)
+    # Keep transparent borders and the original diamond card corners.
+    rgba[:,:,3]*=np.clip((.49-np.abs(xx)-np.abs(yy))*55,0,1)
+    image=bpy.data.images.new('Oak foliage atlas' if kind=='oak' else 'Pine needle atlas',width=n,height=n,alpha=True)
+    image.alpha_mode='STRAIGHT';image.pixels.foreach_set(np.clip(rgba,0,1).ravel());image.update();image.pack()
+    for k in ('leaf1','leaf2','leaf3'):
+        m=B.M[k];nodes=m.node_tree.nodes;bsdf=nodes.get('Principled BSDF')
+        node=nodes.new('ShaderNodeTexImage');node.image=image
+        m.node_tree.links.new(node.outputs['Color'],bsdf.inputs['Base Color'])
+        m.node_tree.links.new(node.outputs['Alpha'],bsdf.inputs['Alpha'])
+        m.blend_method='CLIP';m.alpha_threshold=.38
+
 
 def ellipsoid(name,center,scale,mat,n=12,rings=8):
     cx,cy,cz=center;rx,ry,rz=scale
@@ -100,6 +151,14 @@ def person(kind):
         o.parent=rig
         m=o.modifiers.new('Skin','ARMATURE');m.object=rig
     def shape(name,c,s,m,b,n=12,r=8):bind(ellipsoid(name,c,s,m,n,r),b)
+    def joint(name,c,s,m,upper,lower):
+        o=ellipsoid(name,c,s,m,12,8)
+        a=o.vertex_groups.new(name=upper);b=o.vertex_groups.new(name=lower)
+        for v in o.data.vertices:
+            w=max(0,min(1,.5+(v.co.z-c[2])/(2*s[2])))
+            if w>0:a.add([v.index],w,'REPLACE')
+            if w<1:b.add([v.index],1-w,'REPLACE')
+        o.parent=rig;mod=o.modifiers.new('Skin','ARMATURE');mod.object=rig
     def rod(name,a,b,r1,r2,m,j):bind(tube(name,[a,b],[r1,r2],m,10),j)
     bind(garment(),'body')
     shape('Neck',(0,0,1.43),(.057,.062,.105),'skin','head')
@@ -120,12 +179,15 @@ def person(kind):
     for sign,side in ((-1,'L'),(1,'R')):
         x=sign
         rod('Upper sleeve',(x*.205,0,1.32),(x*.255,0,1.06),.076,.054,'cloth','arm_'+side)
-        shape('Shoulder',(x*.211,0,1.30),(.086,.082,.093),'cloth','arm_'+side)
+        joint('Tailored shoulder',(x*.205,0,1.30),(.074,.073,.092),'cloth','body','arm_'+side)
         rod('Lower sleeve',(x*.255,0,1.06),(x*.269,-.012,.885),.055,.043,'cloth','forearm_'+side)
-        shape('Hand',(x*.27,-.015,.84),(.042,.032,.066),'skin','forearm_'+side)
+        joint('Sleeve elbow',(x*.255,0,1.06),(.058,.055,.070),'cloth','arm_'+side,'forearm_'+side)
+        shape('Hand',(x*.27,-.015,.84),(.038,.030,.059),'skin','forearm_'+side)
         rod('Thigh',(x*.102,0,.78),(x*.104,0,.43),.085,.057,'pants','leg_'+side)
         rod('Calf',(x*.104,0,.43),(x*.104,0,.11),.055,.043,'leather','shin_'+side)
-        shape('Boot',(x*.104,-.055,.09),(.062,.127,.072),'leather','shin_'+side)
+        joint('Knee seam',(x*.104,0,.43),(.057,.054,.066),'pants','leg_'+side,'shin_'+side)
+        shape('Ankle boot',(x*.104,-.035,.10),(.061,.108,.075),'leather','shin_'+side)
+        shape('Boot toe',(x*.104,-.103,.055),(.062,.076,.036),'leather','shin_'+side)
     if kind!='civil':
         # Small round shield and one-handed sword, attached to the forearm.
         c=Vector((-.295,-.13,1.05));r=.235;n=18
@@ -176,17 +238,20 @@ def tree(kind):
     # color and orientation, not crossed billboard trees or solid spheres.
     groups={k:([],[]) for k in ('leaf1','leaf2','leaf3')}
     for x,y,z,r in centers:
-        for i in range(52 if kind=='oak' else 23):
+        for i in range(64 if kind=='oak' else 27):
             a=rng.uniform(0,math.tau);u=rng.uniform(-1,1);rad=r*rng.random()**(1/3)
             p=Vector((x+rad*math.sqrt(1-u*u)*math.cos(a),y+rad*math.sqrt(1-u*u)*math.sin(a),z+rad*u*.75))
-            w=rng.uniform(.18,.37) if kind=='oak' else rng.uniform(.14,.28)
+            w=rng.uniform(.29,.49) if kind=='oak' else rng.uniform(.25,.42)
             l=w*rng.uniform(1.2,1.8)
             normal=Vector((rng.uniform(-1,1),rng.uniform(-1,1),rng.uniform(.1,1))).normalized()
             q=Vector((0,0,1)).rotation_difference(normal)
             key=rng.choices(list(groups),weights=[4,5,2])[0];v,f=groups[key];k=len(v)
             v.extend(p+q@Vector(t) for t in ((-w,0,0),(0,-l,0),(w,0,0),(0,l,0),(0,0,w*.16)))
             f.extend((k+a,k+b,k+4) for a,b in ((0,1),(1,2),(2,3),(3,0)))
-    for k,(v,f) in groups.items():B.mesh('Foliage '+k,v,f,k)
+    corners=((0,.5),(.5,0),(1,.5),(.5,1),(.5,.5))
+    for k,(v,f) in groups.items():
+        o=B.mesh('Foliage '+k,v,f,k);uv=o.data.uv_layers.active
+        for loop in o.data.loops:uv.data[loop.index].uv=corners[loop.vertex_index%5]
     B.optimize()
 
 def export_one(kind,out,review):
@@ -206,6 +271,8 @@ def export_one(kind,out,review):
     tris=sum(doc['accessors'][p['indices']]['count']//3 for m in doc['meshes'] for p in m['primitives'])
     assert 0<tris<12000,(kind,tris)
     assert len(data)<1024*1024,(kind,len(data))
+    if not isperson:
+        assert any(m.get('alphaMode')=='MASK' for m in doc.get('materials',[])),(kind,'missing foliage cutout')
     if isperson:
         assert len(doc.get('skins',[]))>=1,kind
         assert len(doc['skins'][0]['joints'])>=10,kind
@@ -244,6 +311,38 @@ def review_scene(out,review,entries):
         assert (out/filename).stat().st_size>10000
     bpy.ops.wm.save_as_mainfile(filepath=str(review/'living-review.blend'),compress=True)
 
+
+def cards(game,out):
+    # Render the actual existing Blender buildings, not new models or mock icons.
+    root=game/'assets'/'blender';target=out/'cards';target.mkdir(parents=True,exist_ok=True)
+    files={'house':'house-a','farm':'farm-a','lumber':'lumber-a','quarry':'quarry-a','barracks':'barracks-a','tower':'tower-a','wall':'wall-a'}
+    for key,stem in files.items():
+        B.reset();bpy.ops.import_scene.gltf(filepath=str(root/(stem+'.glb')))
+        s=bpy.context.scene
+        vertices=[o.matrix_world@Vector(v) for o in s.objects if o.type=='MESH' for v in o.bound_box]
+        lo=Vector(tuple(min(v[i] for v in vertices) for i in range(3)))
+        hi=Vector(tuple(max(v[i] for v in vertices) for i in range(3)))
+        center=(lo+hi)*.5
+        s.world=bpy.data.worlds.new('Card daylight');s.world.use_nodes=True
+        s.world.node_tree.nodes.get('Background').inputs[0].default_value=(.75,.82,.92,1)
+        s.world.node_tree.nodes.get('Background').inputs[1].default_value=.9
+        sun=bpy.data.lights.new('Sun','SUN');sun.energy=3.;sun.angle=.12
+        o=bpy.data.objects.new('Sun',sun);s.collection.objects.link(o)
+        o.rotation_euler=Vector((.4,.5,-1)).to_track_quat('-Z','Y').to_euler()
+        data=bpy.data.cameras.new('Card');data.type='ORTHO'
+        cam=bpy.data.objects.new('Card',data);s.collection.objects.link(cam);s.camera=cam
+        scale=max(hi[i]-lo[i] for i in range(3))
+        cam.location=center+Vector((1,-1.65,1.25)).normalized()*scale*3
+        cam.rotation_euler=(center-cam.location).to_track_quat('-Z','Y').to_euler();data.ortho_scale=scale*1.6
+        s.render.engine='CYCLES';s.cycles.device='CPU';s.cycles.samples=12;s.cycles.use_denoising=False
+        for layer in s.view_layers:
+            if hasattr(layer.cycles,'use_denoising'):layer.cycles.use_denoising=False
+        s.render.resolution_x=256;s.render.resolution_y=192;s.render.resolution_percentage=100
+        s.render.film_transparent=True;s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA'
+        s.render.filepath=str(target/(key+'.png'));bpy.ops.render.render(write_still=True)
+        assert 1000<(target/(key+'.png')).stat().st_size<250000
+    assert sum(p.stat().st_size for p in target.glob('*.png'))<1024*1024
+
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--game',type=Path,required=True);p.add_argument('--review',type=Path,required=True)
     a=p.parse_args(sys.argv[sys.argv.index('--')+1:])
@@ -254,3 +353,4 @@ if __name__=='__main__':
     (out/'manifest.json').write_text(json.dumps({'schema':1,'generator':'Blender '+bpy.app.version_string,'models':entries},indent=2)+'\n')
     print('Living kit verified',sum(e['bytes'] for e in entries),'bytes',flush=True)
     review_scene(out,review,entries)
+    cards(a.game.resolve(),out)

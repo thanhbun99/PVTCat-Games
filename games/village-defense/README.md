@@ -69,3 +69,7 @@ Continuous roof shell, overlapping ridge shingles, directional thatch fibers, di
 ## 0.5.2 — Living world
 
 Adds separate Blender living kit with three weighted human rigs and two instanced tree species. Runtime walk/idle poses driven by simulation clock, no authored animation clips or combat-specific motion yet. Meadow color, micro-relief, dirt tracks, grass excluded from roads/buildings, compact HUD and closer camera. Architecture GLBs are reused unchanged, with hashes verified before browser smoke. Max living kit 4 MiB, max architecture kit 20 MiB. Review artifacts include closeups, trees and a real Chromium screenshot. No changes to saves, game rules, shared engine or main branch.
+
+## 0.5.3 — PBR environment and art presentation
+
+Actual CC0 photographic terrain maps (preferred Poly Haven Leafy Grass by Charlotte Baglioni and Grass Path 2 by Rob Tuytel; ambientCG Ground037/Ground048 as documented fallbacks). Build-time direct downloads only; exact provenance and SHA-256 recorded beside the local maps. Six 1K JPEGs, 6 MiB max. Ground shader blends materials with the existing road mask, normal and roughness. Improved Blender cutout foliage and joint geometry, woven wool; runtime preserves rig rest quaternions. Render seven construction thumbnails from existing GLBs in Blender. Added removable non-gameplay scenery and compact tray. No architectural rebuild, no gameplay/save changes, no main deployment.

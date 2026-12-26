@@ -1,6 +1,6 @@
-import {newGame,loadData} from './simulation.js?v=0.5.2';
-import {SAVE_KEY,PREFS_KEY,normalizePreferences,readPreferences,summary} from './preferences.js?v=0.5.2';
-import {createAudio} from './audio.js?v=0.5.2';
+import {newGame,loadData} from './simulation.js?v=0.5.3';
+import {SAVE_KEY,PREFS_KEY,normalizePreferences,readPreferences,summary} from './preferences.js?v=0.5.3';
+import {createAudio} from './audio.js?v=0.5.3';
 const $=q=>document.querySelector(q);
 let storage;try{storage=localStorage;}catch{storage={getItem:()=>null,setItem:()=>{throw Error('Storage disabled');}};}
 let prefs=readPreferences(storage),game=null,busy=false,running=false;
@@ -19,7 +19,7 @@ async function launch(nextState=null){
  if(busy)return;busy=true;audio.unlock();$('#settings').close();$('#result').close();$('#confirm-new').close();
  $('#title-screen').hidden=true;$('#hud').inert=true;$('#world').inert=true;progress('engine');
  try{
-  if(!game){const {boot}=await import('./game.js?v=0.5.2');game=await boot({initialState:nextState||checkpoint()||newGame(),preferences:prefs,audio,onProgress:progress,onOutcome:outcome,onFatal:fail,onRunChange:value=>{running=value;audio.setActive((value||$('#result').open)&&!document.hidden);}});game.save();}
+  if(!game){const {boot}=await import('./game.js?v=0.5.3');game=await boot({initialState:nextState||checkpoint()||newGame(),preferences:prefs,audio,onProgress:progress,onOutcome:outcome,onFatal:fail,onRunChange:value=>{running=value;audio.setActive((value||$('#result').open)&&!document.hidden);}});game.save();}
   else if(nextState)game.reset(nextState);else game.resume();
   $('#loading').hidden=true;$('#hud').hidden=false;$('#hud').inert=false;$('#world').inert=false;
   const canvas=$('#world canvas');if(canvas){canvas.tabIndex=0;canvas.focus();}

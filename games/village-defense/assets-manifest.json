@@ -1,5 +1,5 @@
 {
-  "release": "0.5.2",
+  "release": "0.5.3",
   "engine": {
     "name": "Three.js",
     "version": "0.160.1",
@@ -44,7 +44,33 @@
         "pine"
       ],
       "animation": "weighted Blender armatures, runtime walk and idle joint poses",
-      "fallback": "procedural art"
+      "fallback": "procedural art",
+      "foliage": "original alpha-cutout atlases",
+      "cards": {
+        "source": "existing architecture GLBs rendered in Blender",
+        "maxBytes": 1048576
+      }
+    },
+    "terrain": {
+      "source": "art/fetch_terrain.py",
+      "manifest": "assets/living/terrain/manifest.json",
+      "license": "CC0-1.0",
+      "preferred": [
+        "Poly Haven leafy_grass",
+        "Poly Haven grass_path_2"
+      ],
+      "fallbackSources": [
+        "ambientCG Ground037",
+        "ambientCG Ground048"
+      ],
+      "maps": [
+        "color",
+        "normal",
+        "roughness"
+      ],
+      "resolution": 1024,
+      "maxBytes": 6291456,
+      "localRuntime": true
     }
   },
   "audio": {
@@ -58,5 +84,5 @@
     "highDrawingBufferPixels": 3686400
   },
   "saveSchema": 2,
-  "note": "Living kit separate from previously validated architecture. Terrain detail and grass are procedural; real browser review, not hardware GPU benchmark."
+  "note": "Material and visual presentation review; reuse nine architecture assets, rebuild only small living kit. Save schema 2 retained."
 }

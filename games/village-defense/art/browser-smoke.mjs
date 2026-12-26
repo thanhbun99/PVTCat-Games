@@ -10,7 +10,7 @@ const dependencies=process.env.THANH_LANG_TEST_MODULES;
 const chrome=process.env.THANH_LANG_CHROME;
 if(!dependencies||!chrome)throw Error('CI browser environment missing');
 const {chromium}=await import(pathToFileURL(path.join(dependencies,'playwright-core/index.mjs')).href);
-const contentTypes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.glb':'model/gltf-binary','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+const contentTypes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.glb':'model/gltf-binary','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml'};
 const server=http.createServer(async(req,res)=>{
  try{
   const pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
@@ -28,6 +28,7 @@ try{
  const page=await browser.newPage({viewport:{width:1366,height:900},deviceScaleFactor:1});
  const errors=[],loaded=new Set();
  page.on('pageerror',e=>errors.push(String(e)));
+ page.on('console',m=>{if(m.type()==='error'&&/WebGLProgram|shader error|VALIDATE_STATUS/i.test(m.text()))errors.push(m.text());});
  page.on('response',r=>{if(r.ok()&&r.url().endsWith('.glb'))loaded.add(new URL(r.url()).pathname.split('/').pop());});
  // Keep the production import map and loader unchanged. Serve the pinned npm
  // distribution for CDN requests, testing exactly the same engine and loader.
@@ -51,8 +52,9 @@ try{
  const living=JSON.parse(await fs.readFile(path.join(game,'assets/living/manifest.json'),'utf8'));
  assert.equal(loaded.size,manifest.models.length+living.models.length);
  assert.match(label,/5\/5/);
- const stats=await page.locator('#world').evaluate(el=>({rigged:Number(el.dataset.rigged),people:Number(el.dataset.riggedPeople),trees:Number(el.dataset.treeMeshes)}));
- assert.equal(stats.rigged,3);assert.ok(stats.people>=12);assert.ok(stats.trees>=2);
+ const stats=await page.locator('#world').evaluate(el=>({rigged:Number(el.dataset.rigged),people:Number(el.dataset.riggedPeople),trees:Number(el.dataset.treeMeshes),terrain:Number(el.dataset.terrain),terrainPbr:Number(el.dataset.terrainPbr)}));
+ assert.equal(stats.rigged,3);assert.ok(stats.people>=12);assert.ok(stats.trees>=2);assert.equal(stats.terrain,6);assert.equal(stats.terrainPbr,6);
+ await page.locator('.card-art img').first().evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error('Missing Blender card');});
  const webgl=await page.locator('#world canvas').evaluate(c=>{
   const gl=c.getContext('webgl2')||c.getContext('webgl');return gl&&!gl.isContextLost()?gl.getParameter(gl.VERSION):null;
  });
@@ -63,6 +65,9 @@ try{
  const screenshot=path.join(game,'assets/living/web-review.jpg');
  await page.screenshot({path:screenshot,type:'jpeg',quality:90,timeout:60000});
  assert.ok((await fs.stat(screenshot)).size>20000,'Empty browser screenshot');
+ await page.mouse.move(680,390);await page.mouse.wheel(0,-420);
+ await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ await page.screenshot({path:path.join(game,'assets/living/web-closeup.jpg'),type:'jpeg',quality:90,timeout:60000});
  assert.deepEqual(errors,[]);
  console.log('PASS real Chromium WebGL; loaded '+loaded.size+' GLBs; '+webgl);
  await fs.writeFile(path.join(game,'assets/living/web-review.json'),JSON.stringify({models:loaded.size,...stats,webgl,viewport:[1366,900],quality:'medium',renderer:'software smoke test; not a GPU benchmark'},null,2)+'\n');
