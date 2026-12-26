@@ -82,6 +82,6 @@ export function createWorld(scene,renderer){
  const people=Array.from({length:12},(_,i)=>person(i));
  const smokeTex=tex(64,(g,n)=>{const a=g.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);a.addColorStop(0,'#e1e1d066');a.addColorStop(1,'#e1e1d000');g.fillStyle=a;g.fillRect(0,0,n,n);});const smokeMat=new T.SpriteMaterial({map:smokeTex,transparent:true,opacity:.27,depthWrite:false,color:0xbfc6bf});const smoke=[];for(let i=0;i<9;i++){const s=new T.Sprite(smokeMat);scene.add(s);smoke.push(s);}
  function update(dt,time){for(const v of people){v.t+=dt*v.speed*v.dir;if(v.t>1){v.t=1;v.dir=-1;}if(v.t<0){v.t=0;v.dir=1;}const f=v.t*(v.route.length-1),idx=Math.min(v.route.length-2,Math.floor(f)),a=v.route[idx],b=v.route[idx+1],t=f-idx,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;v.g.position.set(x,height(x,z)+.04,z);v.g.rotation.y=Math.atan2((b[0]-a[0])*v.dir,(b[1]-a[1])*v.dir);v.limbs.forEach((l,i)=>l.rotation.x=Math.sin(time*5+v.phase+(i%2)*Math.PI)*.33*(i>1?-.7:1));}for(let i=0;i<smoke.length;i++){const t=(time*.16+i/9)%1,s=smoke[i];s.position.set(-10.9+t*2.6,8+t*4.5,-15.7+t*.7);s.scale.setScalar(.6+t*2.2);}}
- function quality(level){const low=level==='low';blades.visible=!low;smoke.forEach(s=>s.visible=!low);forest.traverse(o=>{if(o.isInstancedMesh&&o.material===M.leaf){o.count=Math.floor(o.instanceMatrix.count*(low?.6:1));}});}
+ function quality(level){const low=level==='low';blades.visible=!low;smoke.forEach(s=>s.visible=!low);}
  update(0,0);return {ground,trees,model,disposeModel,refreshGround,update,quality,templates};
 }
