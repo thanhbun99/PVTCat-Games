@@ -460,6 +460,7 @@ function addLongitudinalSail(visual,enemy,template,phase){
   sail.castShadow=sail.receiveShadow=true;visual.add(sail);
   return {mesh:sail,base:new Float32Array(geo.attributes.position.array),phase,axis:'x'};
 }
+export function setShipNightLight(amount){materials.window.emissiveIntensity=.20+1.55*Math.max(0,Math.min(1,amount));}
 export function createShip({ enemy = false } = {}) {
   const root = new T.Group();
   root.name = enemy ? 'Corsair' : 'Hai Trinh';

@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.9';
-import { createUI } from './ui.js?v=0.5.9';
-import { createWorld } from './world.js?v=0.5.9';
-import { createShip, animateShip, setShipQuality } from './ships.js?v=0.5.9';
-import { createOcean } from './ocean.js?v=0.5.9';
-import { createWeather } from './weather.js?v=0.5.9';
-import { createCombat } from './combat.js?v=0.5.9';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.0';
+import { createUI } from './ui.js?v=0.6.0';
+import { createWorld } from './world.js?v=0.6.0';
+import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.0';
+import { createOcean } from './ocean.js?v=0.6.0';
+import { createWeather } from './weather.js?v=0.6.0';
+import { createCombat } from './combat.js?v=0.6.0';
 import { createControls } from './controls.js';
-import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js?v=0.5.9';
+import { createAudio } from './audio.js?v=0.6.0';
+import { createMinimap } from './minimap.js?v=0.6.0';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -53,8 +53,8 @@ export async function bootGame() {
   const world = createWorld(scene);
   const blocked = (x, z, radius = 0) => isBlocked(x, z, radius, world.obstacles);
   const ocean = createOcean(scene);
-  const weather = createWeather(scene, { sun, hemisphere, renderer });
   const audio = createAudio();
+  const weather = createWeather(scene,{sun,hemisphere,renderer,reduceMotion,onThunder:()=>audio.play('thunder')});
   const minimap = createMinimap(ui.el('minimap'));
   const player = createShip();
   scene.add(player);
@@ -131,12 +131,17 @@ export async function bootGame() {
     world.setQuality(level); ocean.setQuality(level); weather.setQuality(level); combat.setQuality(level); setShipQuality(level);
     renderer.setSize(innerWidth, innerHeight);
   }
-  const shadowOffset=new T.Vector3();
   function updateShadowCenter(){
     const x=Math.round(player.position.x),z=Math.round(player.position.z);
-    if(sun.target.position.x!==x||sun.target.position.z!==z){sun.target.position.set(x,0,z);sun.position.copy(shadowOffset).add(sun.target.position);}
+    sun.target.position.set(x,0,z);sun.position.copy(weather.lightDirection).multiplyScalar(85).add(sun.target.position);
   }
-  function applyWeather() { weather.setPreset(settings.weather); ocean.setWeather(settings.weather);shadowOffset.copy(sun.position);sun.target.position.set(Math.round(player.position.x),0,Math.round(player.position.z));sun.position.copy(shadowOffset).add(sun.target.position); }
+  function syncNight(){world.setNightLight(weather.nightLight);setShipNightLight(weather.nightLight);}
+  function applyWeather(immediate=false) {
+    const snap=immediate||mode==='pause'||mode==='end'||reduceMotion;
+    weather.setPreset(settings.weather,snap);ocean.setWeather(settings.weather,snap);
+    if(snap)weather.update(0,time,player.position);
+    updateShadowCenter();syncNight();
+  }
   function setMode(next) {
     mode = next;
     ui.showMode(mode);
@@ -362,14 +367,14 @@ export async function bootGame() {
       }
       if (animating) {
         world.update(visualDt, time);
-        weather.update(visualDt, time, player.position);
+        weather.update(visualDt, time, player.position);syncNight();
         ocean.update(visualDt,time,player,mode==='play'?speed:0,mode==='play'&&!exploring?enemies:[]);
         for (const t of treasures) if (!t.collected) {
           t.position.y = .65 + Math.sin(time * 1.8 + t.index) * .1;
           t.object.rotation.y = time * .24 + t.index;
         }
         positionCamera(false, dt);
-        audio.update(dt, time, settings.weather);
+        audio.update(dt,time,weather.stormAmount);
       }
       damageFlash = Math.max(0, damageFlash - dt * 2);
       ui.el('damage-flash').style.opacity = String(damageFlash * .45);
@@ -395,7 +400,7 @@ export async function bootGame() {
     }
   }
 
-  applyWeather(); ui.sound(settings.sound);
+  applyWeather(true); ui.sound(settings.sound);
   clearRound(); setMode('menu'); positionCamera(true); world.update(0, 0); weather.update(0, 0, player.position); ocean.update(0, 0, player, 0);
   // Compile and draw before enabling the start buttons; JS syntax alone cannot
   // detect invalid GLSL. Shader diagnostics stay available in the console.

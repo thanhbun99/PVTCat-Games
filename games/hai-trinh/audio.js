@@ -48,9 +48,9 @@ export function createAudio() {
     setActive(value) { active = value; gate(); },
     update(dt, time, weather) {
       if (!context || !enabled || !active) return;
-      const storm = weather === 'storm';
-      ambience.gain.setTargetAtTime((storm ? .13 : .055) * (.7 + .3 * Math.sin(time * .62)), context.currentTime, .2);
-      filter.frequency.setTargetAtTime(storm ? 1100 : 540, context.currentTime, .3);
+      const storm = typeof weather==='number'?Math.max(0,Math.min(1,weather)):weather==='storm'?1:0;
+      ambience.gain.setTargetAtTime((.055+.075*storm) * (.7 + .3 * Math.sin(time * .62)), context.currentTime, .2);
+      filter.frequency.setTargetAtTime(540+560*storm, context.currentTime, .3);
     },
     play(kind = 'cannon') {
       if (!context || !enabled || !active || context.state !== 'running' || voices >= 12) return;
@@ -68,11 +68,11 @@ export function createAudio() {
         gain.gain.setValueAtTime(.14, t);
       } else {
         source = context.createBufferSource(); source.buffer = noise;
-        duration = kind === 'explosion' ? .65 : .26;
+        duration = kind === 'thunder' ? 1.65 : kind === 'explosion' ? .65 : .26;
         effectFilter.type = 'lowpass';
-        effectFilter.frequency.setValueAtTime(kind === 'hit' ? 1600 : 720, t);
+        effectFilter.frequency.setValueAtTime(kind === 'thunder' ? 220 : kind === 'hit' ? 1600 : 720, t);
         effectFilter.frequency.exponentialRampToValueAtTime(95, t + duration);
-        gain.gain.setValueAtTime(kind === 'explosion' ? .9 : .65, t);
+        gain.gain.setValueAtTime(kind === 'thunder' ? .34 : kind === 'explosion' ? .9 : .65, t);
       }
       gain.gain.exponentialRampToValueAtTime(.001, t + duration);
       source.connect(effectFilter).connect(gain).connect(master);

@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.9';
+import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.0';
 
 // Every island uses the same coastline as the water shader and navigation code.
 // Small props are collected into instanced batches, instead of hundreds of draws.
@@ -644,6 +644,7 @@ export function createWorld(scene) {
 
   return {
     obstacles,
+    setNightLight(amount){mats.window.emissiveIntensity=.22+1.65*Math.max(0,Math.min(1,amount));},
     update(dt, time) {
       for (const rotor of rotors) rotor.rotation.z = -time * .38;
       if (falls) falls.flow.uniforms.time.value = time;

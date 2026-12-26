@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.9';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.0';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -199,6 +199,7 @@ const fragmentShader = /* glsl */`
 `;
 
 const refinedFragmentShader=/* glsl */`
+  uniform vec2 uFogRange;
   uniform float uTime;
   uniform float uSwell;
   uniform sampler2D uShoreDistance;
@@ -258,9 +259,9 @@ const refinedFragmentShader=/* glsl */`
     float surf=band*breakup*smoothstep(.28,.65,shore)*(1.-smoothstep(1.4,3.8,shore))*.53;
     float peak=smoothstep(.60,.91,vWorld.y/max(uSwell,.001));
     float whitecap=peak*smoothstep(.53,.79,nA.g*.45+nB.r*.55)*nearFade*.24;
-    float foam=clamp(shoreFoam*.86+surf+whitecap,0.,.88);
+    float foam=clamp(shoreFoam*.75+surf*.77+whitecap*.65,0.,.78);
     water=mix(water,mix(uSky,vec3(.80,.91,.85),.78),foam);
-    float fog=smoothstep(95.,190.,dist);
+    float fog=smoothstep(uFogRange.x,uFogRange.y,dist);
     water=mix(water,uSky,fog*.78);
     gl_FragColor=vec4(water,1.);
     #include <tonemapping_fragment>
@@ -333,6 +334,7 @@ export function createOcean(scene) {
   const day = WATER_PALETTES.day;
   const uniforms = {
     uTime: {value:0},
+    uFogRange:{value:new T.Vector2(86,205)},
     uSwell: {value:day.swell},
     uShoreDistance: {value:createShoreDistanceTexture()},
     uShoreScale: {value:1/(SHORE_EXTENT*2)},
@@ -381,6 +383,13 @@ export function createOcean(scene) {
       }`,transparent:true,depthWrite:false});
   const contacts=Array.from({length:1+ENEMY_SPAWNS.length},()=>{const m=new T.Mesh(contactGeo,contactMat);m.visible=false;m.renderOrder=1;scene.add(m);return m;});
   let quality='medium';
+  const waterTargets=Object.fromEntries(Object.entries(WATER_PALETTES).map(([id,p])=>[id,{...p,deepColor:new T.Color(p.deep),shallowColor:new T.Color(p.shallow),skyColor:new T.Color(p.sky),sunColor:new T.Color(p.sun),direction:new T.Vector3(...p.light).normalize(),foam:new T.Color(id==='night'?'#638f9e':id==='storm'?'#aac8c3':'#cce8df')} ]));
+  let waterTarget=waterTargets.day;
+  function advanceWater(dt,immediate=false){
+    const p=waterTarget,k=immediate?1:1-Math.exp(-Math.max(0,dt)*1.8);
+    uniforms.uDeep.value.lerp(p.deepColor,k);uniforms.uShallow.value.lerp(p.shallowColor,k);uniforms.uSky.value.lerp(p.skyColor,k);uniforms.uSun.value.lerp(p.sunColor,k);uniforms.uLightDirection.value.lerp(p.direction,k).normalize();
+    uniforms.uSwell.value+=(p.swell-uniforms.uSwell.value)*k;foamColor.value.lerp(p.foam,k);
+  }
   // Reuse the same surface sampler for the visual hull only; navigation stays flat.
   function alignShip(ship,time){
     const visual=ship?.userData?.visual;if(!visual)return;
@@ -410,7 +419,8 @@ export function createOcean(scene) {
       finally{meshes.forEach((m,i)=>m.visible=previous[i]);}
     },
     update(dt,time,player,speed=0,enemies=[]) {
-      uniforms.uTime.value=time;
+      uniforms.uTime.value=time;advanceWater(dt);
+      if(scene.fog)uniforms.uFogRange.value.set(scene.fog.near,scene.fog.far);
       moveWake(playerWake,player,speed,dt);
       for(let i=0;i<contacts.length;i++){const ship=i===0?player:enemies[i-1]?.ship;const m=contacts[i];m.visible=quality!=='low'&&!!ship&&ship.visible!==false&&(i===0||enemies[i-1].hp>0);if(m.visible){m.position.set(ship.position.x,0,ship.position.z);m.rotation.y=ship.rotation.y;}}
       for(let i=0;i<enemyWakes.length;i++){const e=enemies[i];moveWake(enemyWakes[i],e?.ship,e?.speed||0,dt,quality!=='low'&&!!e&&e.hp>0);}
@@ -426,15 +436,10 @@ export function createOcean(scene) {
       surface.geometry=surfaceGeometry(level==='ultra'?256:level==='high'?192:level==='low'?64:128);
       previous.dispose();
     },
-    setWeather(id) {
-      const p=WATER_PALETTES[id]||WATER_PALETTES.day;
-      uniforms.uDeep.value.set(p.deep);
-      uniforms.uShallow.value.set(p.shallow);
-      uniforms.uSky.value.set(p.sky);
-      uniforms.uSun.value.set(p.sun);
-      uniforms.uLightDirection.value.set(...p.light).normalize();
-      uniforms.uSwell.value=p.swell;
-      foamColor.value.set(id==='night'?'#638f9e':id==='storm'?'#aac8c3':'#cce8df');
+    setWeather(id,immediate=false) {
+      waterTarget=waterTargets[id]||waterTargets.day;
+      advanceWater(0,immediate);
+      if(immediate&&scene.fog)uniforms.uFogRange.value.set(scene.fog.near,scene.fog.far);
     }
   };
 }

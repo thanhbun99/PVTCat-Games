@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.0 — Cinematic Lighting & Weather
+
+- Cân bằng ánh sáng mưa giông/ban đêm, mây shader nhiều lớp, sương đồng bộ biển, chuyển thời tiết mượt, mưa phân lớp.
+- Chớp xa nhẹ có âm sấm trễ; tắt flash theo prefers-reduced-motion. Đèn tàu/cửa sổ sáng theo thời tiết. Giữ shader trời cũ ở mức Thấp, không thêm hậu kỳ nặng.
+- Giữ bản đồ, tàu, luật chơi và trường sóng 0.5.9.
+
 ## Alpha 0.5.9 — Mặt biển và chuyển động tàu
 
 - Bốn thành phần sóng dùng chung CPU/GPU, thân tàu bám độ cao và độ nghiêng sóng; không đổi va chạm.
