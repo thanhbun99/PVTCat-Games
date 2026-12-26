@@ -53,3 +53,11 @@ synthesized, not a recorded or mastered soundtrack. Civilian movement remains
 visual; production is computed per staffed building. Alarm hides civilians in
 shelter, and AI remains a coarse-grid prototype. No multiplayer, account system,
 cloud save, payments, full mobile controls or production performance certification.
+
+## 0.5.0 - thử nghiệm mô hình Blender (nhánh art/blender-v01)
+
+Tạo sáu mô hình kiến trúc theo mét bằng Blender, lưu nguồn `.blend` chỉnh sửa được và xuất GLB chuẩn glTF. Game thử tải manifest và GLB, dùng mô hình cũ nếu tài nguyên chưa được tạo hoặc không tải được. Chưa thay địa hình, dân làng, hoạt ảnh, nông trại và cổng động. Không thay logic, lưu game v2 hoặc Hải Trình.
+
+Chạy Blender từ gốc game: `blender -b --factory-startup --python-exit-code 1 --python art/build_kit.py -- --game . --review /tmp/thanh-lang-art`.
+
+Workflow chỉ chạy trên nhánh đồ họa khi thay mã tạo asset. Xuất ảnh review và nguồn Blender trong artifact; GLB được ghi vào nhánh riêng sau kiểm tra dung lượng, hình học và footprint. Không tự merge hoặc phát hành Pages. Cần duyệt ảnh render và thử trên GPU thật trước khi phát hành.

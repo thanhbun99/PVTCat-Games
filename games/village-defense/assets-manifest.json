@@ -1,9 +1,44 @@
 {
-  "release": "0.4.0",
-  "engine": {"name": "Three.js", "version": "0.160.1", "entry": "../../shared/three.js", "license": "MIT", "requiresNetworkOnFirstLoad": true},
-  "art": {"method": "procedural CanvasTexture and mesh generation in world.js", "externalDownloads": [], "surfaceTextureSize": 512, "terrainTextureSize": 2048},
-  "audio": {"method": "Web Audio synthesis in audio.js", "externalDownloads": [], "maxConcurrentVoices": 12},
-  "budgets": {"ownRuntimeSourceBytes": 153600, "maxShadowMap": 2048, "highDrawingBufferPixels": 3686400},
+  "release": "0.5.0",
+  "engine": {
+    "name": "Three.js",
+    "version": "0.160.1",
+    "entry": "../../shared/three.js",
+    "license": "MIT",
+    "requiresNetworkOnFirstLoad": true
+  },
+  "art": {
+    "method": "procedural CanvasTexture and mesh generation in world.js",
+    "externalDownloads": [],
+    "surfaceTextureSize": 512,
+    "terrainTextureSize": 2048,
+    "blender": {
+      "source": "art/build_kit.py",
+      "manifest": "assets/blender/manifest.json",
+      "maxKitBytes": 20971520,
+      "maxModelBytes": 4194304,
+      "maxTrianglesPerModel": 40000,
+      "models": [
+        "house-a",
+        "house-b",
+        "hall-a",
+        "barracks-a",
+        "tower-a",
+        "wall-a"
+      ],
+      "fallback": "existing procedural models"
+    }
+  },
+  "audio": {
+    "method": "Web Audio synthesis in audio.js",
+    "externalDownloads": [],
+    "maxConcurrentVoices": 12
+  },
+  "budgets": {
+    "ownRuntimeSourceBytes": 153600,
+    "maxShadowMap": 2048,
+    "highDrawingBufferPixels": 3686400
+  },
   "saveSchema": 2,
-  "note": "An inventory, not a preloader. No GLB, HDRI, music pack, service worker, new CDN or paid service added."
+  "note": "Experimental Blender pipeline; generated GLBs are not a prerequisite for fallback rendering. Only reviewed art branch; save schema 2 retained."
 }

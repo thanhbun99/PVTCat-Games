@@ -1,0 +1,84 @@
+name: Thanh Lang - Blender art review
+on:
+  push:
+    branches: ['art/blender-v01']
+    paths:
+      - 'games/village-defense/art/**'
+      - '.github/workflows/thanh-lang-blender.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: thanh-lang-blender-review
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/art/blender-v01'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate game source and Python syntax
+        working-directory: games/village-defense
+        run: |
+          npm run check
+          npm test
+          python3 -m py_compile art/build_kit.py
+      - name: Install Blender on the temporary runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender
+          blender --version
+      - name: Build editable Blender files, optimized GLBs and review image
+        run: |
+          blender -b --factory-startup -t 2 --python-exit-code 1 \
+            --python games/village-defense/art/build_kit.py -- \
+            --game games/village-defense --review /tmp/thanh-lang-blender
+      - name: Upload web kit and editable Blender source for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: thanh-lang-blender-review
+          path: |
+            games/village-defense/assets/blender/
+            /tmp/thanh-lang-blender/
+          if-no-files-found: error
+          retention-days: 7
+  publish-review:
+    needs: build
+    if: github.ref == 'refs/heads/art/blender-v01'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thanh-lang-blender-review
+          path: /tmp/blender-review
+      - name: Publish reviewed-build inputs only to the art branch
+        env:
+          EXPECTED_HEAD: ${{ github.sha }}
+        run: |
+          set -eu
+          git fetch origin art/blender-v01
+          test "$(git rev-parse origin/art/blender-v01)" = "$EXPECTED_HEAD"
+          manifest="$(find /tmp/blender-review -type f -path '*/assets/blender/manifest.json' -print -quit)"
+          if [ -z "$manifest" ]; then manifest="$(find /tmp/blender-review -type f -name manifest.json -print -quit)"; fi
+          test -n "$manifest"
+          src="$(dirname "$manifest")"
+          dst="games/village-defense/assets/blender"
+          mkdir -p "$dst"
+          for f in house-a.glb house-b.glb hall-a.glb barracks-a.glb tower-a.glb wall-a.glb manifest.json review.jpg; do
+            test -s "$src/$f"
+            cp "$src/$f" "$dst/$f"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$dst"
+          if ! git diff --cached --quiet; then
+            git commit -m "Blender: generated GLB review kit and render"
+            git push origin HEAD:refs/heads/art/blender-v01
+          fi
