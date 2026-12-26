@@ -1,0 +1,52 @@
+name: Thanh Lang visual and interaction QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview/thanh-lang]
+    paths:
+      - 'games/village-defense/**'
+      - '.github/workflows/village-visual-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: village-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  playthrough:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and domain tests
+        run: |
+          node --check games/village-defense/app.mjs
+          node --check games/village-defense/world.mjs
+          node --test games/village-defense/tests/domain.test.mjs
+      - name: Install isolated QA dependencies
+        run: |
+          npm install --prefix .qa-tools --no-package-lock --no-audit --no-fund playwright@1.51.1 three@0.160.1
+          .qa-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Capture the previous scene for comparison
+        run: |
+          git show 6a680797095de216e02a0580d1fa103782c659e5:games/village-defense/index.html > games/village-defense/before.html
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('games/village-defense/before.html')
+          s=p.read_text()
+          s=s.replace('renderer.render(scene,camera);requestAnimationFrame(frame)', 'renderer.render(scene,camera);window.__before={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,memory:{...renderer.info.memory}};requestAnimationFrame(frame)')
+          p.write_text(s)
+          PY
+      - name: Play the browser build and capture screenshots
+        run: node games/village-defense/tests/browser.cjs
+      - name: Upload screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: thanh-lang-visual-qa
+          path: qa-report/
+          retention-days: 7
