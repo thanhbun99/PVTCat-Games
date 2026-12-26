@@ -48,11 +48,3 @@ h1 span{letter-spacing:0}
 @media(any-pointer:coarse){.chart-panel{width:min(178px,42vw,calc(100dvh - 290px))}.chart-panel.expanded{width:min(360px,calc(100vw - 24px),calc(100dvh - 252px))}.mission{max-width:calc(100% - 210px)}}
 @media(max-height:600px) and (min-width:601px){.chart-panel{width:min(210px,calc(100dvh - 190px))}.chart-panel.expanded{width:min(460px,calc(100dvh - 190px),65vw)}.chart-legend{display:none}.mission{max-width:calc(100% - 460px)}}
 @media(max-height:420px) and (any-pointer:coarse){.chart-panel{width:clamp(110px,calc(100dvh - 200px),150px)}.chart-panel.expanded{width:min(280px,calc(100dvh - 190px),55vw)}.chart-legend{display:none}}
-
-/* Camera tools remain outside the HUD hit area and above touch steering. */
-#camera-tools{position:absolute;top:max(116px,calc(env(safe-area-inset-top) + 108px));left:max(24px,env(safe-area-inset-left));display:flex;align-items:center;gap:4px;padding:4px;background:#082733d9;border:1px solid #c8d6bd40;border-radius:8px;box-shadow:0 6px 24px #03222a22}
-#camera-tools select,#camera-tools button{height:34px;background:#123743;color:#e3ddc6;border:1px solid #b8cdbb39;border-radius:5px;font-size:12px}
-#camera-tools select{max-width:145px;padding:0 6px}#camera-tools button{width:34px;font-size:17px;padding:0}#camera-tools button:hover{background:#28515c}
-#app[data-mode=play] #world canvas{cursor:grab}#app[data-mode=play] #world canvas.camera-dragging{cursor:grabbing}
-@media(max-width:600px){#camera-tools{top:max(86px,calc(env(safe-area-inset-top) + 78px));left:10px;gap:3px;padding:3px}#camera-tools select{max-width:126px;font-size:11px}#camera-tools select,#camera-tools button{height:31px}#camera-tools button{width:30px}}
-@media(max-height:420px) and (any-pointer:coarse){#camera-tools{top:max(86px,calc(env(safe-area-inset-top) + 78px));left:10px}}

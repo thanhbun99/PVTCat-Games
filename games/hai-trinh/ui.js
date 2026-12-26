@@ -1,4 +1,4 @@
-import { VERSION, WEATHER_LABELS, TREASURE_COUNT } from './config.js?v=0.6.12';
+import { VERSION, WEATHER_LABELS, TREASURE_COUNT } from './config.js?v=0.6.11';
 
 const anchor = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="4" r="2.2"/><path d="M12 6.5V21M7 10h10M3 14c0 4 4 7 9 7s9-3 9-7M3 14l-2 2m2-2 3 2m15-2 2 2m-2-2-3 2"/></svg>';
 const settings = prefix => `
@@ -28,7 +28,7 @@ export function createUI(container) {
         <p id="error" role="alert" hidden></p>
       </div>
       <div class="scene-caption" aria-hidden="true"><span class="scene-line"></span><span>GIÓ NAM<br><strong>Căng buồm ra khơi.</strong></span></div>
-      <footer class="menu-footer"><span><kbd>W A S D</kbd> hoặc <kbd>↑ ↓ ← →</kbd>: Lái tàu <span class="separator">·</span> <kbd>Phím cách</kbd>: Bắn <span class="separator">·</span> <kbd>M</kbd>: Hải đồ <span class="separator">·</span> <kbd>C</kbd>: Góc nhìn <span class="separator">·</span> <kbd>Esc</kbd>: Tạm dừng</span><span class="touch-copy">Hỗ trợ bàn phím và cảm ứng</span></footer>
+      <footer class="menu-footer"><span><kbd>W A S D</kbd> hoặc <kbd>↑ ↓ ← →</kbd>: Lái tàu <span class="separator">·</span> <kbd>Phím cách</kbd>: Bắn <span class="separator">·</span> <kbd>M</kbd>: Hải đồ <span class="separator">·</span> <kbd>Esc</kbd>: Tạm dừng</span><span class="touch-copy">Hỗ trợ bàn phím và cảm ứng</span></footer>
     </section>
     <header id="hud" hidden>
       <div class="hud-stats">
@@ -38,14 +38,6 @@ export function createUI(container) {
       </div>
       <div class="hud-right"><span id="fps" class="fps">— FPS</span><button id="pause" class="glass-button" aria-label="Tạm dừng và cài đặt"><span aria-hidden="true">Ⅱ</span> Tạm dừng</button></div>
     </header>
-    <section id="camera-tools" hidden aria-label="Điều khiển góc nhìn">
-      <select id="camera-mode" aria-label="Góc nhìn" title="C: Đổi góc nhìn">
-        <option value="tactical">Chiến thuật</option><option value="chase">Sau tàu</option><option value="cinematic">Sát mặt biển</option><option value="deck">Trên boong</option>
-      </select>
-      <button type="button" data-camera="out" aria-label="Thu nhỏ" title="Thu nhỏ (−)">−</button>
-      <button type="button" data-camera="in" aria-label="Phóng to" title="Phóng to (+)">+</button>
-      <button type="button" data-camera="reset" aria-label="Đặt lại góc nhìn" title="Đặt lại (R)">↺</button>
-    </section>
     <section id="navigation" hidden aria-label="Hải đồ và la bàn">
       <div id="map-panel" class="chart-panel">
         <div class="chart-heading"><span>HẢI ĐỒ</span><div class="chart-actions"><button id="map-zoom" type="button" aria-label="Chuyển sang hải đồ cận cảnh" aria-pressed="false">Toàn vùng</button><button id="map-toggle" aria-label="Phóng to hải đồ" aria-expanded="false">↗</button></div></div>
@@ -64,7 +56,7 @@ export function createUI(container) {
       <div class="modal-card"><span class="modal-anchor">${anchor}</span><p class="eyebrow" id="end-kicker">HẢI TRÌNH</p><h2 id="end-title">Tạm dừng</h2><p id="end-text"></p>
         <div id="pause-settings">${settings('pause')}</div>
         <div class="end-actions"><button id="resume" class="primary">Tiếp tục</button><button id="home" class="secondary">Về bến</button></div>
-        <p id="pause-help" class="subtle">Esc: tiếp tục · M: hải đồ · C: góc nhìn · R: đặt lại. Kéo trên vùng biển để xoay; cuộn chuột hoặc chụm hai ngón để thu phóng.</p>
+        <p id="pause-help" class="subtle">Nhấn Esc để tiếp tục; nhấn M trong lúc chơi để mở rộng hải đồ.</p>
       </div>
     </section>
   `;
@@ -87,7 +79,6 @@ export function createUI(container) {
       const playing = mode === 'play', menu = mode === 'menu';
       el('menu').hidden = !menu;
       el('hud').hidden = !playing;
-      el('camera-tools').hidden=!playing;
       el('navigation').hidden = !playing;
       el('mission').hidden = !playing;
       el('touch').hidden = !playing || !media.matches;

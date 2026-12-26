@@ -1,11 +1,5 @@
 # Changelog — Hải Trình
 
-## Alpha 0.6.12 — Camera đa góc nhìn
-
-- Giữ góc chiến thuật mặc định; thêm sau tàu, sát mặt biển và trên boong.
-- Xoay 360°, nghiêng, zoom bằng chuột/cảm ứng và phím; thanh điều khiển gọn, đặt lại góc nhìn.
-- Giới hạn camera, tránh đảo xấp xỉ, giữ điều khiển tàu độc lập; không đổi shader, mô hình hay gameplay.
-
 ## Alpha 0.6.11 — Sóng biển nhiều lớp
 
 - Tăng biên độ sóng vừa phải; đỉnh và hõm có chiều sâu, gợn đa hướng biến thiên theo thời tiết.
