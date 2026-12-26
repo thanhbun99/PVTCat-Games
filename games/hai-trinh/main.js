@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.4';
-import { createUI } from './ui.js?v=0.6.4';
-import { createWorld } from './world.js?v=0.6.4';
-import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.4';
-import { createOcean } from './ocean.js?v=0.6.4';
-import { createWeather } from './weather.js?v=0.6.4';
-import { createCombat } from './combat.js?v=0.6.4';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.5';
+import { createUI } from './ui.js?v=0.6.5';
+import { createWorld } from './world.js?v=0.6.5';
+import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.5';
+import { createOcean } from './ocean.js?v=0.6.5';
+import { createWeather } from './weather.js?v=0.6.5';
+import { createCombat } from './combat.js?v=0.6.5';
 import { createControls } from './controls.js';
-import { createAudio } from './audio.js?v=0.6.4';
-import { createMinimap } from './minimap.js?v=0.6.4';
+import { createAudio } from './audio.js?v=0.6.5';
+import { createMinimap } from './minimap.js?v=0.6.5';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {

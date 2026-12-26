@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.5 — Hòa quyện tàu và mặt biển
+
+- Bọt mạn, sóng mũi và bọt đuôi phụ thuộc tốc độ thực; vùng chuyển tiếp chồng mềm lên vệt chữ V.
+- Dùng chung nhiễu, màu và trường sóng với vệt tàu; tăng nhẹ gợn nước, giữ mật độ bọt nền.
+- Thay lớp tiếp xúc cũ, giữ hình dạng/tuổi thọ vệt chữ V và gameplay; không thêm lượt render.
+
 ## Alpha 0.6.4 — Bọt sóng chữ V tự nhiên
 
 - Bọt loang phủ bên trong chữ V, vùng nước khuấy mạnh gần đuôi, hai nhánh ngoài rộng và đứt nối tự nhiên.

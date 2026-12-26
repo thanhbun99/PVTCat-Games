@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.4';
-import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.4';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.5';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.5';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
-  dawn:   { deep: '#176a7d', shallow: '#4bbaa9', sky: '#e8b99a', sun: '#ffcb8c', light: [-0.65, 0.42, -0.64], swell: 0.14 },
-  day:    { deep: '#104a65', shallow: '#45b9a3', sky: '#b5dce1', sun: '#fff0d5', light: [-0.48, 0.80, -0.35], swell: 0.17 },
-  sunset: { deep: '#155d73', shallow: '#48a698', sky: '#dca48a', sun: '#ffd197', light: [-0.65, 0.36, -0.62], swell: 0.15 },
-  night:  { deep: '#0d3a54', shallow: '#347d80', sky: '#6483ad', sun: '#b7d7ff', light: [-0.35, 0.72, -0.52], swell: 0.10 },
-  storm:  { deep: '#214f60', shallow: '#5d9690', sky: '#869d9e', sun: '#bccbd0', light: [-0.30, 0.80, -0.45], swell: 0.32 }
+  dawn:   { deep: '#176a7d', shallow: '#4bbaa9', sky: '#e8b99a', sun: '#ffcb8c', light: [-0.65, 0.42, -0.64], swell: 0.155 },
+  day:    { deep: '#104a65', shallow: '#45b9a3', sky: '#b5dce1', sun: '#fff0d5', light: [-0.48, 0.80, -0.35], swell: 0.19 },
+  sunset: { deep: '#155d73', shallow: '#48a698', sky: '#dca48a', sun: '#ffd197', light: [-0.65, 0.36, -0.62], swell: 0.168 },
+  night:  { deep: '#0d3a54', shallow: '#347d80', sky: '#6483ad', sun: '#b7d7ff', light: [-0.35, 0.72, -0.52], swell: 0.112 },
+  storm:  { deep: '#214f60', shallow: '#5d9690', sky: '#869d9e', sun: '#bccbd0', light: [-0.30, 0.80, -0.45], swell: 0.35 }
 };
 
 // The islands never move. Bake their radial shoreline distance once rather than
@@ -233,10 +233,10 @@ const refinedFragmentShader=/* glsl */`
     float r1=dot(p,vec2(1.05,.72))+uTime*1.25;
     float r2=dot(p,vec2(-.84,1.48))-uTime*.92;
     float c1=cos(r1+nA.r*2.8),c2=cos(r2+nB.r*3.1);
-    vec3 ripple=vec3(.066*c1+.036*c2,0.,.042*c1+.069*c2);
-    ripple+=vec3(nB.g-.5,0.,nA.g-.5)*.24;
+    vec3 ripple=vec3(.075*c1+.041*c2,0.,.048*c1+.078*c2);
+    ripple+=vec3(nB.g-.5,0.,nA.g-.5)*.264;
     float fine=1.-smoothstep(.13,.55,max(length(dFdx(p*.31)),length(dFdy(p*.31))));
-    ripple+=vec3(nC.g-.5,0.,nC.b-.5)*.17*nearFade*fine*uDetail;
+    ripple+=vec3(nC.g-.5,0.,nC.b-.5)*.19*nearFade*fine*uDetail;
     vec3 normal=normalize(vWaveNormal+ripple);
     vec3 viewDir=normalize(cameraPosition-vWorld);
     float facing=max(dot(normal,viewDir),0.);
@@ -270,16 +270,64 @@ const refinedFragmentShader=/* glsl */`
   }
 `;
 
-const wakeVertexShader = /* glsl */`
-  uniform float uTime;
-  uniform float uSwell;
-  varying vec2 vUV;
+// Hull interaction occupies the existing contact layer. It samples the
+// same world-space noise, colour and displacement as the historical wake.
+const contactVertexShader=/* glsl */`
+  uniform float uTime,uSwell,uLift;
+  varying vec2 vLocal,vWaterPos;
   ${waveGLSL}
-  void main() {
-    vUV=uv;
+  void main(){
     vec3 world=(modelMatrix*vec4(position,1.0)).xyz;
-    world.y = surfaceHeight(world.xz,uTime,uSwell)+.028;
+    vLocal=position.xz;vWaterPos=world.xz;
+    world.y=surfaceHeight(world.xz,uTime,uSwell)+uLift;
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.0);
+  }
+`;
+const contactFragmentShader=/* glsl */`
+  uniform float uTime,uPower,uReverse,uShoreScale;
+  uniform vec3 uFoam;
+  uniform sampler2D uWaterDetail,uShoreDistance;
+  varying vec2 vLocal,vWaterPos;
+  void main(){
+    float x=abs(vLocal.x),z=vLocal.y,travelZ=z*uReverse;
+    vec2 p=vWaterPos;
+    vec3 n=texture2D(uWaterDetail,p*.29+vec2(.031,-.018)*uTime).rgb;
+    vec3 m=texture2D(uWaterDetail,vec2(p.x*.83+p.y*.21,p.y*.83-p.x*.21)+vec2(-.043,.025)*uTime).rgb;
+    vec3 broad=texture2D(uWaterDetail,p*.108+vec2(-.008,.013)*uTime).rgb;
+    float field=smoothstep(.22,.72,broad.r*.52+n.g*.31+m.r*.17);
+    float grains=smoothstep(.32,.73,n.r*.58+m.g*.42);
+    float lace=smoothstep(.36,.76,n.g*.42+m.r*.58);
+    // Approximate the real hull waterline, with a narrow bow and stern.
+    float hullWidth=.79*(1.-.86*smoothstep(.65,2.38,z))*(1.-.70*smoothstep(1.05,2.26,-z));
+    float hullLength=(1.-smoothstep(2.07,2.54,abs(z)));
+    float delta=x-hullWidth;
+    float softShade=(1.-smoothstep(-.17,.48,delta))*hullLength*.19;
+    // Gentle wash follows the hull instead of an unrelated ellipse.
+    float sideWash=(1.-smoothstep(.055,.54+uPower*.22,abs(delta+(n.g-.5)*.09)))*hullLength;
+    float sideFoam=sideWash*(.055+.30*uPower)*(.30+.70*lace);
+    // A soft bow wave broadens around the forward waterline at speed.
+    float bowShape=length(vec2(x/1.10,(travelZ-1.42)/1.10));
+    float bow=(1.-smoothstep(.07,.38,abs(bowShape-1.+(n.r-.5)*.11)))*smoothstep(.60,1.60,travelZ);
+    float bowFoam=bow*uPower*(.10+.23*field);
+    // The aft plume overlaps the newest historical wake samples, then
+    // feathers out before the V opens. A common world noise prevents a seam.
+    float aft=-travelZ;
+    float start=smoothstep(1.15,2.25,aft);
+    float end=1.-smoothstep(2.90,4.90,aft);
+    float halfWidth=.63+.30*clamp(aft-1.55,0.,2.8);
+    float plume=(1.-smoothstep(.30,1.,x/max(halfWidth,.01)))*start*end;
+    float churn=plume*pow(clamp(uPower,0.,1.),.65)*(.20+.32*field+.19*grains+.12*lace);
+    float foam=clamp(sideFoam+bowFoam+churn,0.,.78);
+    // Soft boundary and shoreline mask for both contact and foam.
+    float boundary=(1.-smoothstep(2.04,2.42,x))*(1.-smoothstep(4.91,5.34,abs(z)));
+    vec2 rg=texture2D(uShoreDistance,p*uShoreScale+.5).rg;
+    float shore=dot(rg,vec2(65280./65535.,255./65535.))*10.-2.;
+    float alpha=clamp(softShade*(1.-foam)+foam,0.,.80)*boundary*smoothstep(-.10,.48,shore);
+    vec3 foamColor=mix(uFoam,vec3(.93,.98,.96),.27+.29*uPower+.14*grains);
+    vec3 color=mix(vec3(.015,.06,.07),foamColor,foam/max(softShade*(1.-foam)+foam,.001));
+    gl_FragColor=vec4(color,alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -394,19 +442,38 @@ export function createOcean(scene) {
     return {wake,history,refresh,reset(){history.reset();geometry.setDrawRange(0,0);wake.visible=false;}};
   }
   const playerWake=makeWake(),enemyWakes=Array.from({length:ENEMY_SPAWNS.length},makeWake);
-  // Soft contact shadow and hull-side foam keep vessels anchored to the water.
-  const contactGeo=new T.PlaneGeometry(3.9,6.6,4,8).rotateX(-Math.PI/2);
-  const contactMat=new T.ShaderMaterial({uniforms:{uTime:uniforms.uTime,uSwell:uniforms.uSwell,uFoam:foamColor},vertexShader:wakeVertexShader,
-    fragmentShader:`varying vec2 vUV;uniform float uTime;uniform vec3 uFoam;
-      void main(){vec2 p=(vUV-.5)*2.;float r=length(p*vec2(1.48,1.12));
-        float shade=(1.-smoothstep(.44,1.02,r))*.28;
-        float foam=(1.-smoothstep(.025,.13,abs(r-.86+.045*sin(p.y*18.-uTime*4.))))*.20;
-        foam*=.45+.55*sin(p.y*31.+p.x*16.+uTime*3.)*sin(p.y*31.+p.x*16.+uTime*3.);
-        gl_FragColor=vec4(mix(vec3(.015,.06,.07),uFoam,foam/max(shade+foam,.001)),clamp(shade+foam,0.,.42));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,transparent:true,depthWrite:false});
-  const contacts=Array.from({length:1+ENEMY_SPAWNS.length},()=>{const m=new T.Mesh(contactGeo,contactMat);m.visible=false;m.renderOrder=1;scene.add(m);return m;});
+  // Replace the former contact ellipse; one shared geometry and program,
+  // with independent speed uniforms per vessel. No extra draw per ship.
+  const contactGeo=new T.PlaneGeometry(4.9,10.8,10,22).rotateX(-Math.PI/2);
+  const contacts=Array.from({length:1+ENEMY_SPAWNS.length},()=>{
+    const material=new T.ShaderMaterial({
+      uniforms:{uTime:uniforms.uTime,uSwell:uniforms.uSwell,uLift:trailLift,uFoam:foamColor,
+        uWaterDetail:uniforms.uWaterDetail,uShoreDistance:uniforms.uShoreDistance,uShoreScale:uniforms.uShoreScale,
+        uPower:{value:0},uReverse:{value:1}},
+      vertexShader:contactVertexShader,fragmentShader:contactFragmentShader,transparent:true,depthWrite:false,
+      side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
+    });
+    const m=new T.Mesh(contactGeo,material);m.visible=false;m.renderOrder=1;scene.add(m);
+    return {mesh:m,known:false,x:0,z:0,power:0};
+  });
+  function resetContact(slot){
+    slot.known=false;slot.power=0;slot.mesh.material.uniforms.uPower.value=0;slot.mesh.visible=false;
+  }
+  function updateContact(slot,ship,speed,dt,enabled){
+    const m=slot.mesh;
+    if(!enabled||!ship||ship.visible===false){resetContact(slot);return;}
+    const {x,z}=ship.position;
+    if(dt>0){
+      const distance=slot.known?Math.hypot(x-slot.x,z-slot.z):0;
+      const actual=distance<=Math.max(3,dt*16)?distance/dt:0;
+      const target=Math.abs(speed)>.30?Math.min(1,actual/8.5):0;
+      slot.power+=(target-slot.power)*(1-Math.exp(-dt*12));
+    }
+    slot.x=x;slot.z=z;slot.known=true;
+    const u=m.material.uniforms;u.uPower.value=slot.power;
+    if(Math.abs(speed)>.30)u.uReverse.value=speed<0?-1:1;
+    m.position.set(x,0,z);m.rotation.y=ship.rotation.y;m.visible=true;
+  }
   let quality='medium';
   const waterTargets=Object.fromEntries(Object.entries(WATER_PALETTES).map(([id,p])=>[id,{...p,deepColor:new T.Color(p.deep),shallowColor:new T.Color(p.shallow),skyColor:new T.Color(p.sky),sunColor:new T.Color(p.sun),direction:new T.Vector3(...p.light).normalize(),foam:new T.Color(id==='night'?'#638f9e':id==='storm'?'#aac8c3':'#cce8df')} ]));
   let waterTarget=waterTargets.day;
@@ -434,18 +501,21 @@ export function createOcean(scene) {
 
   return {
     alignShip,
-    resetWakes(){for(const slot of [playerWake,...enemyWakes])slot.reset();},
+    resetWakes(){for(const slot of [playerWake,...enemyWakes])slot.reset();for(const slot of contacts)resetContact(slot);},
     probeShaders(draw){
-      const meshes=[playerWake.wake,contacts[0]],previous=meshes.map(m=>m.visible);
+      const meshes=[playerWake.wake,contacts[0].mesh],previous=meshes.map(m=>m.visible);
       const geo=playerWake.wake.geometry,range=geo.drawRange.count;
-      try{playerWake.wake.visible=true;geo.setDrawRange(0,6);contacts[0].visible=quality!=='low';draw();}
+      try{playerWake.wake.visible=true;geo.setDrawRange(0,6);contacts[0].mesh.visible=quality!=='low';draw();}
       finally{geo.setDrawRange(0,range);meshes.forEach((m,i)=>m.visible=previous[i]);}
     },
     update(dt,time,player,speed=0,enemies=[]) {
       uniforms.uTime.value=time;advanceWater(dt);
       if(scene.fog)uniforms.uFogRange.value.set(scene.fog.near,scene.fog.far);
       moveWake(playerWake,player,speed,dt);
-      for(let i=0;i<contacts.length;i++){const ship=i===0?player:enemies[i-1]?.ship;const m=contacts[i];m.visible=quality!=='low'&&!!ship&&ship.visible!==false&&(i===0||enemies[i-1].hp>0);if(m.visible){m.position.set(ship.position.x,0,ship.position.z);m.rotation.y=ship.rotation.y;}}
+      for(let i=0;i<contacts.length;i++){
+        const e=i===0?null:enemies[i-1],ship=i===0?player:e?.ship;
+        updateContact(contacts[i],ship,i===0?speed:e?.speed||0,dt,quality!=='low'&&(i===0||!!e&&e.hp>0));
+      }
       for(let i=0;i<enemyWakes.length;i++){const e=enemies[i];moveWake(enemyWakes[i],e?.ship,e?.speed||0,dt,quality!=='low'&&!!e&&e.hp>0);}
     },
     setQuality(level) {
@@ -458,7 +528,7 @@ export function createOcean(scene) {
       // covers the gap between its linear triangles and the analytic waves.
       // Depth testing stays enabled so hulls and terrain can still occlude foam.
       trailLift.value=level==='low'?.43:level==='medium'?.17:level==='high'?.105:.085;
-      if(level==='low')for(const slot of enemyWakes)slot.reset();
+      if(level==='low'){for(const slot of enemyWakes)slot.reset();for(const slot of contacts)resetContact(slot);}
       uniforms.uDetail.value=level==='ultra'?1.1:level==='high'?1:level==='medium'?.65:0;
       const previous=surface.geometry;
       surface.geometry=surfaceGeometry(level==='ultra'?256:level==='high'?192:level==='low'?64:128);
