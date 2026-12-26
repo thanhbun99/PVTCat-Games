@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.5.6 — Tàu buồm ba cột
+
+- Hai cột buồm vuông chính và một cột buồm lái; thêm buồm dọc động, đồng bộ dây chằng và cờ.
+- Dải màu và viền cong theo thân, cabin đuôi dạng gallery, chỉnh UV boong; giảm cập nhật buồm tàu ở xa.
+- Giữ nguyên gameplay, bản đồ, shader và engine.
+
 ## Alpha 0.5.5 — Nâng cấp tàu
 
 - Thân và boong cong mịn, bổ sung chi tiết thân, cabin, boong, neo, dây chằng và cột buồm; texture gỗ/vải 256².

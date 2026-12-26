@@ -7,6 +7,9 @@ const cylinder = new T.CylinderGeometry(1, 1, 1, 8);
 const templates = new Map();
 const sailGeometry = new T.PlaneGeometry(1, 1, 16, 10);
 const flagGeometry = new T.PlaneGeometry(.88, .33, 16, 3);
+// Common dimensions keep yards, rigging and moving sails aligned.
+const MASTS=[{z:-.65,height:5.60,width:2.55,phase:.7},{z:.96,height:5.05,width:2.35,phase:2.1}];
+const MIZZEN={z:-1.71,height:3.85};
 
 function woodTexture() {
   const width = 256, height = 256;
@@ -60,7 +63,7 @@ function jibGeometry(){
   const n=14,v=[],uv=[],idx=[],rows=[];
   for(let i=0;i<=n;i++){const t=i/n;rows[i]=v.length/3;
     for(let j=0;j<=i;j++){const u=i?j/i:0;
-      v.push(Math.sin(u*Math.PI)*Math.sin(t*Math.PI)*.34,4.76-3.18*t, .73+t*(.15+1.79*u));
+      v.push(Math.sin(u*Math.PI)*Math.sin(t*Math.PI)*.28,4.80-3.22*t,.96+t*(.08+1.82*u));
       uv.push(u,1-t);}
   }
   for(let i=0;i<n;i++)for(let j=0;j<=i;j++){
@@ -71,8 +74,8 @@ function jibGeometry(){
 const jib=jibGeometry();
 const material = (color, options = {}) => new T.MeshStandardMaterial({ color, roughness: .8, ...options });
 const materials = {
-  hull: material(0xf2d5a5, { map: timberMap }),
-  deck: material(0xffe6bb, { map: timberMap, roughness: .94 }),
+  hull: material(0xe4c49b, { map: timberMap,roughness:.76 }),
+  deck: material(0xffefd1, { map: timberMap, roughness: .91 }),
   timber: material(0x875b36), dark: material(0x283637, { metalness: .22 }),
   rope: material(0x72583d), brass: material(0xd0a75c, { metalness: .18, roughness: .53 }),
   teal: material(0x397e78), red: material(0x934d43),
@@ -171,11 +174,12 @@ function hullGeometry() {
   return geo;
 }
 const hull = hullGeometry();
+const deck=deckGeometry();
 
 function deckGeometry() {
   const outline=[...sections.slice().reverse().map(([z,w])=>[w*.985,z]),...sections.map(([z,w])=>[-w*.985,z])];
   const positions = [0, .965, 0], uv = [.5, .5], indices = [];
-  for (const [x, z] of outline) { positions.push(x, .965, z); uv.push(z*.64,x*.64); }
+  for (const [x, z] of outline) { positions.push(x, .965, z); uv.push(.5+z*.64,.5+x*.64); }
   for (let i = 0; i < outline.length; i++) indices.push(0, i + 1, 1 + (i + 1) % outline.length);
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
@@ -185,6 +189,35 @@ function deckGeometry() {
   return geo;
 }
 
+// A curved band follows the actual hull profile. Use continuous surfaces
+// instead of many separate rods; upper and lower boundaries follow the sheer.
+function hullBand(side,y0,y1,offset=.018){
+  const v=[],uv=[],idx=[];
+  function widthAt(y){
+    for(let i=0;i<crossSection.length-1;i++){
+      const [x0,a]=crossSection[i],[x1,b]=crossSection[i+1];
+      if(x0>0||x1>0||y>Math.max(a,b)||y<Math.min(a,b)||a===b)continue;
+      return Math.abs(x0+(x1-x0)*(y-a)/(b-a));
+    }
+    return 1;
+  }
+  for(const [z,w] of sections){
+    for(const y of [y0,y1]){v.push(side*(w*widthAt(y)+offset),y,z);uv.push(z*.45+.5,y);}
+  }
+  for(let i=0;i<sections.length-1;i++){const a=i*2,b=a+1,c=a+2,e=a+3;if(side>0)idx.push(a,b,c,b,e,c);else idx.push(a,c,b,b,c,e);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+const bands=[-1,1].map(side=>({side,accent:hullBand(side,.69,.88),wale:hullBand(side,.47,.56,.024),trim:hullBand(side,.89,.93,.025),lower:hullBand(side,.18,.24,.021)}));
+// Compact flared stern gallery, with deliberately crisp faces.
+function galleryGeometry(){
+  const v=[],uv=[],idx=[];
+  const shape=[[-.71,1.08,-1.30],[.71,1.08,-1.30],[.56,1.08,-2.16],[-.56,1.08,-2.16],[-.79,1.60,-1.30],[.79,1.60,-1.30],[.66,1.60,-2.13],[-.66,1.60,-2.13]];
+  for(const face of [[0,3,2,1],[4,5,6,7],[0,4,7,3],[1,2,6,5],[3,7,6,2],[0,1,5,4]]){
+    const a=v.length/3;for(let i=0;i<4;i++){v.push(...shape[face[i]]);uv.push(i===1||i===2?1:0,i>=2?1:0);}idx.push(a,a+1,a+2,a,a+2,a+3);
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+const gallery=galleryGeometry();
 // Merge fixed components by material once, with no external build or utilities.
 function mergeFixed(source) {
   source.updateMatrixWorld(true);
@@ -227,16 +260,19 @@ function fixedModel(enemy) {
   if (templates.has(enemy)) return templates.get(enemy);
   const g = new T.Group();
   mesh(g, hull, materials.hull, 0, 0, 0);
-  mesh(g, deckGeometry(), materials.deck, 0, 0, 0);
+  mesh(g,deck,materials.deck,0,0,0);
   const accent = enemy ? materials.red : materials.teal;
+  for(const b of bands){
+    mesh(g,b.accent,accent,0,0,0);
+    mesh(g,b.wale,materials.timber,0,0,0);
+    mesh(g,b.trim,materials.brass,0,0,0);
+    mesh(g,b.lower,materials.timber,0,0,0);
+  }
   for (const side of [-1, 1]) {
     const contours = [[-1.82, .64], [-1.05, .9], [0, .98], [.9, .88], [1.7, .48], [2.38, .025]];
     for (let i = 0; i < contours.length - 1; i++) {
       const [z0, x0] = contours[i], [z1, x1] = contours[i + 1];
-      rope(g, [x0 * side, .86, z0], [x1 * side, .86, z1], .068, accent);
-      rope(g,[x0*side,.57,z0],[x1*side,.57,z1],.045,materials.brass);
-      rope(g,[x0*side*.97,.32,z0],[x1*side*.97,.32,z1],.022,materials.timber);
-      rope(g,[x0*side*.985,.75,z0],[x1*side*.985,.75,z1],.023,materials.timber);
+      rope(g,[x0*side,.57,z0],[x1*side,.57,z1],.026,materials.brass);
       if (i < 4) {
         rope(g, [x0 * side, 1.0, z0], [x0 * side, 1.22, z0], .025, materials.timber);
         rope(g, [x0 * side, 1.22, z0], [x1 * side, 1.22, z1], .027, materials.timber);
@@ -250,10 +286,10 @@ function fixedModel(enemy) {
     }
   }
   // Raised stern cabin and window band make the heading readable at a glance.
-  mesh(g, box, materials.hull, 0, 1.26, -1.48, 1.30, .58, .75);
-  mesh(g, box, materials.deck, 0, 1.59, -1.48, 1.44, .10, .92);
+  mesh(g,gallery,materials.hull,0,0,0);
+  mesh(g,box,materials.deck,0,1.63,-1.73,1.48,.10,.89);
   // Raised quarterdeck with trim, rail and five-step companionway.
-  mesh(g,box,accent,0,1.53,-1.48,1.46,.085,.94);
+  mesh(g,box,accent,0,1.57,-1.73,1.49,.08,.91);
   for(const side of [-1,1]){
     for(let i=0;i<5;i++){
       const z=-1.87+i*.18;
@@ -268,18 +304,18 @@ function fixedModel(enemy) {
     rope(g,[side*.47,1.15,-.59],[side*.47,1.65,-1.06],.025,materials.timber);
   }
   rope(g,[-.67,1.83,-1.90],[.67,1.83,-1.90],.035,materials.brass);
-  for (const x of [-.42, 0, .42]) {
-    mesh(g, box, materials.dark, x, 1.28, -1.87, .31, .30, .04);
-    mesh(g, box, materials.window, x, 1.28, -1.90, .22, .21, .03);
-    mesh(g, box, materials.brass, x, 1.28, -1.92, .025, .24, .025);
-    mesh(g,box,materials.brass,x,1.28,-1.93,.24,.023,.025);
-    for(const dx of [-.125,.125])mesh(g,box,materials.timber,x+dx,1.28,-1.92,.025,.27,.03);
-    for(const y of [1.15,1.415])mesh(g,box,materials.brass,x,y,-1.92,.28,.025,.03);
+  for (const x of [-.38, 0, .38]) {
+    mesh(g, box, materials.dark, x, 1.28, -2.175, .29, .30, .04);
+    mesh(g, box, materials.window, x, 1.28, -2.20, .22, .21, .03);
+    mesh(g, box, materials.brass, x, 1.28, -2.22, .025, .24, .025);
+    mesh(g,box,materials.brass,x,1.28,-2.23,.24,.023,.025);
+    for(const dx of [-.125,.125])mesh(g,box,materials.timber,x+dx,1.28,-2.22,.025,.27,.03);
+    for(const y of [1.15,1.415])mesh(g,box,materials.brass,x,y,-2.22,.28,.025,.03);
   }
-  mesh(g,box,accent,0,1.49,-1.89,1.37,.1,.06);
-  mesh(g,box,materials.brass,0,1.12,-1.92,1.34,.045,.07);
+  mesh(g,box,accent,0,1.49,-2.19,1.37,.1,.06);
+  mesh(g,box,materials.brass,0,1.12,-2.22,1.34,.045,.07);
   for(const side of [-1,1]){
-    mesh(g,box,materials.brass,side*.67,1.30,-1.85,.045,.40,.06);
+    mesh(g,box,materials.brass,side*.67,1.30,-2.15,.045,.40,.06);
     mesh(g,box,materials.window,side*.66,1.30,-1.40,.035,.23,.25);
     for(const z of [-1.52,-.65,.18])mesh(g,box,materials.brass,side*.86,.78,z,.06,.045,.12);
     mesh(g,cylinder,materials.timber,side*.33,1.20,.12,.17,.36,.17);
@@ -309,8 +345,7 @@ function fixedModel(enemy) {
     rope(g, [0, 1.95, -1.45], [Math.cos(a) * .29, 1.95 + Math.sin(a) * .29, -1.45], .018, materials.timber);
   }
 
-  const masts = [{ z: -.95, height: 4.55, width: 2.12 }, { z: .62, height: 5.18, width: 2.64 }];
-  for (const { z, height, width } of masts) {
+  for (const { z, height, width } of MASTS) {
     mesh(g, cylinder, materials.timber, 0, (height + .93) / 2, z, .065, height - .93, .065);
     const yardHeights = [{ y: height - .44, w: width * .74 }, { y: height - 1.7, w: width }];
     for (const { y, w } of yardHeights) rope(g, [-w / 2 - .1, y, z], [w / 2 + .1, y, z], .045, materials.timber);
@@ -335,31 +370,41 @@ function fixedModel(enemy) {
     mesh(g, cylinder, accent, 0, height - .04, z, .18, .13, .18);
   }
   rope(g, [0, .98, 1.55], [0, 1.5, 2.85], .054, materials.timber);
-  rope(g, [0, 1.5, 2.85], [0, 4.95, .62], .015);
-  rope(g, [0, 4.95, .62], [0, 4.48, -.95], .014);
-  rope(g, [0, 4.48, -.95], [0, 1.66, -2.0], .014);
+  rope(g,[0,1.5,2.85],[0,MASTS[1].height-.25,MASTS[1].z],.015);
+  rope(g,[0,MASTS[1].height-.14,MASTS[1].z],[0,MASTS[0].height-.15,MASTS[0].z],.014);
+  rope(g,[0,MASTS[0].height-.16,MASTS[0].z],[0,MIZZEN.height-.12,MIZZEN.z],.013);
+  const mz=MIZZEN.z,mh=MIZZEN.height;
+  rope(g,[0,1.64,mz],[0,mh,mz],.045,materials.timber);
+  rope(g,[0,mh-.40,mz],[0,mh-.10,-2.42],.031,materials.timber);
+  rope(g,[0,1.96,mz],[0,1.96,-2.58],.037,materials.timber);
+  for(const side of [-1,1]){
+    rope(g,[side*.57,1.72,-2.03],[0,mh-.14,mz],.012);
+    rope(g,[side*.52,1.75,-1.36],[0,mh-.14,mz],.012);
+    rope(g,[side*.56,1.77,-2.03],[0,1.96,-2.58],.010);
+  }
+  mesh(g,cylinder,accent,0,mh-.02,mz,.10,.09,.10);
   // Finishing details are merged into existing material batches.
-  mesh(g,jib,enemy?materials.enemySail:materials.cream,0,0,0);
+  // Jib is animated separately with the aft sail.
   for(const side of [-1,1]){
     for(let i=0;i<6;i++){
       const z=-1.60+i*.53,w=.70+.21*Math.sin((i+1)*Math.PI/7);
       mesh(g,box,materials.timber,side*w,1.085,z,.045,.20,.055);
     }
     const x=side*.53;
-    mesh(g,cylinder,materials.dark,x,1.79,-1.84,.045,.32,.045);
-    mesh(g,box,materials.brass,x,1.93,-1.84,.19,.24,.19);
-    mesh(g,box,materials.window,x,1.93,-1.95,.115,.15,.035);
-    mesh(g,box,materials.dark,x,2.075,-1.84,.23,.055,.23);
+    mesh(g,cylinder,materials.dark,x,1.79,-1.98,.045,.32,.045);
+    mesh(g,box,materials.brass,x,1.93,-1.98,.19,.24,.19);
+    mesh(g,box,materials.window,x,1.93,-2.09,.115,.15,.035);
+    mesh(g,box,materials.dark,x,2.075,-1.98,.23,.055,.23);
     rope(g,[side*.76,1.21,-1.05],[side*.64,1.21,-1.85],.025,materials.brass);
   }
-  mesh(g,box,enemy?materials.red:materials.teal,0,1.67,-1.90,.73,.16,.065);
-  mesh(g,box,materials.brass,0,1.67,-1.94,.18,.09,.028);
+  mesh(g,box,accent,0,1.69,-2.15,.84,.16,.065);
+  mesh(g,box,materials.brass,0,1.69,-2.19,.18,.09,.028);
   // Bow ornament, stem reinforcement, anchor and ornamental stern crest.
   rope(g,[0,.15,2.38],[0,1.04,2.42],.060,materials.brass);
   rope(g,[0,1.04,2.42],[0,1.50,2.85],.042,materials.brass);
   const ornament=new T.SphereGeometry(1,8,6);
   mesh(g,ornament,materials.brass,0,1.22,2.49,.12,.20,.13);
-  mesh(g,ornament,materials.brass,0,1.66,-1.96,.14,.12,.045);
+  mesh(g,ornament,materials.brass,0,1.69,-2.22,.14,.12,.045);
   for(const side of [-1,1]){
     // Small anchor silhouette on each bow side.
     const x=side*.51,z=1.59;
@@ -400,6 +445,21 @@ function addSail(visual, enemy, width, height, top, z, phase) {
   return { mesh: sail, base, phase, width, height };
 }
 
+function aftSailGeometry(){
+  const nx=10,ny=10,v=[],uv=[],idx=[];
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+    const u=i/nx,t=j/ny,z=MIZZEN.z-u*(.68+.17*t),y=(MIZZEN.height-.42+.30*u)*(1-t)+(1.99+.025*Math.sin(u*Math.PI))*t;
+    v.push(.16*Math.sin(u*Math.PI)*Math.sin(t*Math.PI),y,z);uv.push(u,1-t);
+  }
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,c=a+nx+1,e=c+1;idx.push(a,c,b,b,c,e);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+const aftSail=aftSailGeometry();
+function addLongitudinalSail(visual,enemy,template,phase){
+  const geo=template.clone(),sail=new T.Mesh(geo,enemy?materials.enemySail:materials.cream);
+  sail.castShadow=sail.receiveShadow=true;visual.add(sail);
+  return {mesh:sail,base:new Float32Array(geo.attributes.position.array),phase,axis:'x'};
+}
 export function createShip({ enemy = false } = {}) {
   const root = new T.Group();
   root.name = enemy ? 'Corsair' : 'Hai Trinh';
@@ -407,18 +467,16 @@ export function createShip({ enemy = false } = {}) {
   root.add(visual);
   visual.add(fixedModel(enemy).clone());
   const sails = [];
-  for (const { z, height, width, phase } of [
-    { z: -.95, height: 4.55, width: 2.12, phase: .7 },
-    { z: .62, height: 5.18, width: 2.64, phase: 2.1 },
-  ]) {
+  for (const { z, height, width, phase } of MASTS) {
     sails.push(addSail(visual, enemy, width * .74, .94, height - .46, z, phase));
     sails.push(addSail(visual, enemy, width, 1.50, height - 1.72, z, phase + 1));
   }
+  sails.push(addLongitudinalSail(visual,enemy,jib,3.8),addLongitudinalSail(visual,enemy,aftSail,5.1));
   const flagGeo = flagGeometry.clone();
   const flag = new T.Mesh(flagGeo, enemy ? materials.red : materials.teal);
   flag.material = flag.material.clone();
   flag.material.side = T.DoubleSide;
-  flag.position.set(.44, 5.15, .62);
+  flag.position.set(.44,MASTS[0].height-.03,MASTS[0].z);
   flag.castShadow = true;
   visual.add(flag);
   root.userData.visual = visual;
@@ -437,8 +495,18 @@ export function animateShip(ship, time, speed = 0, roughness = 0, steer = 0) {
   visual.rotation.x = Math.sin(time * 1.12 + phase) * .024 * sea;
   visual.rotation.z = Math.sin(time * 1.45 + phase) * .037 * sea + steer * Math.min(Math.abs(speed) / 10, 1) * -.05;
   const breeze = .7 + Math.min(Math.abs(speed) / 10, 1) * .3 + Math.max(0, roughness) * .3;
+  ship.userData.animationFrame++;
+  if(ship.userData.farCloth&&ship.userData.animationFrame%6!==0)return;
   for (const sail of sails) {
     const position = sail.mesh.geometry.attributes.position;
+    if(sail.axis==='x'){
+      const uv=sail.mesh.geometry.attributes.uv;
+      for(let i=0;i<position.count;i++){
+        const u=uv.getX(i),v=uv.getY(i),edge=Math.sin(Math.PI*u)*Math.sin(Math.PI*v);
+        position.setX(i,sail.base[i*3]*breeze+edge*.065*Math.sin(time*2.7+u*5+sail.phase)*(1+roughness*.35));
+      }
+      position.needsUpdate=true;continue;
+    }
     for (let i = 0; i < position.count; i++) {
       const x = sail.base[i * 3], y = sail.base[i * 3 + 1];
       const edge = Math.max(0, .5 - y / sail.height);
@@ -454,8 +522,7 @@ export function animateShip(ship, time, speed = 0, roughness = 0, steer = 0) {
   }
   fp.needsUpdate = true;
   // Normals follow the deformed cloth at a lower rate than vertex animation.
-  ship.userData.animationFrame++;
-  if (ship.userData.animationFrame % 4 === 0) {
+  if(ship.userData.animationFrame%(ship.userData.farCloth?12:4)===0){
     for (const sail of sails) sail.mesh.geometry.computeVertexNormals();
     flag.geometry.computeVertexNormals();
   }
