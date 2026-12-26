@@ -428,7 +428,12 @@ def preview(out,entries,review):
     cam=bpy.data.objects.new('Review camera',data);s.collection.objects.link(cam);cam.location=(30,-46,35)
     cam.rotation_euler=(Vector((0,0,2.2))-cam.location).to_track_quat('-Z','Y').to_euler()
     s.camera=cam
-    s.render.engine='CYCLES';s.cycles.device='CPU';s.cycles.samples=16;s.cycles.use_denoising=True
+    # Ubuntu's Blender package is built without OpenImageDenoise.
+    # Use a portable CPU render without optional denoising libraries.
+    s.render.engine='CYCLES';s.cycles.device='CPU';s.cycles.samples=32;s.cycles.use_denoising=False
+    for layer in s.view_layers:
+        if hasattr(layer.cycles,'use_denoising'):
+            layer.cycles.use_denoising=False
     s.render.resolution_x=1280;s.render.resolution_y=900;s.render.resolution_percentage=100
     s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=91
     s.render.filepath=str(out/'review.jpg')
@@ -442,5 +447,6 @@ if __name__=='__main__':
     args.add_argument('--review',required=True,type=Path)
     p=args.parse_args(sys.argv[sys.argv.index('--')+1:])
     out,entries=build(p.game.resolve(),p.review.resolve())
+    print('Blender asset kit verified:',len(entries),'models',sum(e['bytes'] for e in entries),'bytes',flush=True)
     preview(out,entries,p.review.resolve())
-    print('Blender asset kit verified:',len(entries),'models',sum(e['bytes'] for e in entries),'bytes')
+    print('Blender review render verified',flush=True)

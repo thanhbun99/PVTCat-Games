@@ -38,6 +38,8 @@ jobs:
             --python games/village-defense/art/build_kit.py -- \
             --game games/village-defense --review /tmp/thanh-lang-blender
       - name: Upload web kit and editable Blender source for review
+        # Preserve a validated kit even if optional preview rendering fails.
+        if: ${{ always() && hashFiles('games/village-defense/assets/blender/manifest.json') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: thanh-lang-blender-review
