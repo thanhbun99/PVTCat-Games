@@ -1,5 +1,10 @@
 # Changelog — Hải Trình
 
+## Alpha 0.5.7 — Đất liền và làng ven biển
+
+- Đồi, sườn núi, màu đất đá, cây cọ và tán lá cải tiến. Nhà mái ngói, hiên, cửa chớp, kho hàng ở đảo đủ diện tích.
+- Bố trí công trình có kiểm tra khoảng cách; gom instance theo vùng, bỏ bóng đổ chi tiết nhỏ. Không đổi đường bờ, tàu hoặc shader.
+
 ## Alpha 0.5.6 — Tàu buồm ba cột
 
 - Hai cột buồm vuông chính và một cột buồm lái; thêm buồm dọc động, đồng bộ dây chằng và cờ.

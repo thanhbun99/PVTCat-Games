@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.6';
+import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.7';
 
 // Every island uses the same coastline as the water shader and navigation code.
 // Small props are collected into instanced batches, instead of hundreds of draws.
@@ -9,6 +9,18 @@ const cylinder = new T.CylinderGeometry(1, 1, 1, 8);
 const cone = new T.ConeGeometry(1, 1, 8);
 const stone = new T.IcosahedronGeometry(1, 0);
 const leaf = new T.IcosahedronGeometry(1, 1);
+function irregularGeometry(detail,amount){
+  const g=new T.IcosahedronGeometry(1,detail),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const k=1+amount*(.63*Math.sin(x*9+y*7-z*5)+.37*Math.cos(x*13-z*11+y*3));
+    p.setXYZ(i,x*k,y*k,z*k);
+  }
+  g.computeVertexNormals();return g;
+}
+const rockShape=irregularGeometry(1,.19),treeCrown=irregularGeometry(1,.13);
+const trunkShape=new T.CylinderGeometry(.66,1,1,8);
+const roofTile=new T.BoxGeometry(1,1,1);
 
 function material(color, more = {}) {
   return new T.MeshStandardMaterial({ color, roughness: .88, flatShading: true, ...more });
@@ -20,6 +32,9 @@ const mats = {
   plaster: material(0xe4cf9f), white: material(0xede0bd), roof: material(0xab6650),
   teal: material(0x427e7d), window: material(0xe2a954, { emissive: 0xffc475, emissiveIntensity: .35 }),
   canvas: material(0xe7d5ab, { side: T.DoubleSide }),
+  roofDark: material(0x834c38), roofOchre: material(0xb78a53),
+  leafGold: material(0x91a359), leafDark: material(0x34593d),
+  mortar: material(0xb9ac94), clay:material(0x9e7052),
 };
 
 function seeded(seed) {
@@ -52,14 +67,20 @@ function surface(island, x, z) {
   const hill = [2.4,4.1,3.1,2.2,2.8,1.65,3.8,3.1][island.seed%8]*(island.seed>=8?Math.min(1.7,island.r/8):1);
   const rise = T.MathUtils.smoothstep(1 - q, 0, .66);
   const form=Math.sin(angle*2+island.seed*1.7)*.34+Math.cos(angle*5-island.seed)*.18;
-  return .11+rise*hill+form*rise*q*2.1;
+  // Vary inland slopes without moving the coastline or the central plateau.
+  const envelope=Math.sin(Math.PI*q)*T.MathUtils.smoothstep(1-q,0,.24);
+  const ridge=.24*Math.sin(x*.48+z*.31+island.seed)*Math.cos(z*.39-x*.21);
+  const relief=.11*Math.sin(x*1.14-z*.63+island.seed*.7);
+  const shoulder=.17*Math.cos(angle*3+island.seed*.8);
+  return .11+rise*hill+form*rise*q*2.1+envelope*(ridge+relief+shoulder)*Math.min(1.4,island.r/8);
 }
 
 function terrain(island, ultra=false) {
-  const segments=ultra?144:72;
-  const rings=ultra?[1.035,1,.982,.965,.945,.925,.900,.875,.84,.80,.755,.71,.655,.60,.54,.48,.415,.35,.28,.21,.155,.10,.05]:[1.035,1,.965,.925,.875,.80,.71,.60,.48,.35,.21,.10];
+  const segments=ultra?144:84;
+  const rings=ultra?[1.035,1,.982,.965,.945,.925,.900,.875,.84,.80,.755,.71,.655,.60,.54,.48,.415,.35,.28,.21,.155,.10,.05]:[1.035,1,.980,.950,.925,.875,.80,.71,.60,.48,.35,.21,.10];
   const positions=[],colors=[],indices=[],uv=[];
   const shore=new T.Color(0xe3c99b),wetSand=new T.Color(0xb9ac85);
+  const exposed=new T.Color(0x85877a),dryGrass=new T.Color(0xa6a06b);
   const grass=new T.Color([0x78944e,0x617c44,0x77985a,0x8c9c56,0x527b50,0x91a363,0x658153,0x6f934d][island.seed%8]),hill=new T.Color(0x526d42);
   for (let ring = 0; ring < rings.length; ring++) {
     for (let i = 0; i < segments; i++) {
@@ -68,9 +89,15 @@ function terrain(island, ultra=false) {
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const y = ring === 0 ? -.38 : ring === 1 ? .06 : surface(island, x, z);
       positions.push(x,y,z);uv.push(x*.30,z*.30);
-      const patch=.5+.5*Math.sin(x*.72+Math.cos(z*.54+island.seed)*1.7);
-      const c=ring===0?wetSand.clone():rings[ring]>=.965?shore.clone():shore.clone().lerp(grass.clone().lerp(hill,patch*.33),T.MathUtils.smoothstep(1-rings[ring],.055,.23));
-      c.multiplyScalar(.94+.10*patch+.045*Math.sin(i*1.93+island.seed*7+ring));
+      const patch=.5+.5*Math.sin(x*.54+Math.cos(z*.43+island.seed)*1.7);
+      const patch2=.5+.5*Math.cos(x*.94-z*.72+Math.sin(z*.39)*1.8);
+      const q=rings[ring],inland=T.MathUtils.smoothstep(1-q,.045,.24);
+      const hx=surface(island,x+.20,z)-surface(island,x-.20,z),hz=surface(island,x,z+.20)-surface(island,x,z-.20);
+      const slope=Math.hypot(hx,hz)/.4;
+      const cliff=T.MathUtils.smoothstep(slope,.45,.95)*T.MathUtils.smoothstep(1-q,.10,.26)*(.32+.45*patch2);
+      const vegetation=grass.clone().lerp(hill,patch*.40).lerp(dryGrass,patch2*patch2*.19).lerp(exposed,cliff);
+      const c=ring===0?wetSand.clone():q>=.980?shore.clone():shore.clone().lerp(vegetation,inland);
+      c.multiplyScalar(.91+.12*patch+.055*patch2);
       colors.push(c.r, c.g, c.b);
     }
   }
@@ -101,25 +128,35 @@ function terrain(island, ultra=false) {
 // Shared curved frond mesh, instanced together with other island props.
 const frondGeometry=(()=>{
   const v=[],idx=[];
-  for(let i=0;i<=7;i++){const t=i/7,ww=.24*Math.sin(Math.PI*t)*(.95-.3*t);
+  for(let i=0;i<=10;i++){const t=i/10,ww=.26*Math.sin(Math.PI*t)*(.95-.3*t);
     const y=.43*Math.sin(t*Math.PI)-.45*t*t,z=t*1.72;
     v.push(-ww,y-.06*Math.sin(t*Math.PI),z,0,y+.045,z,ww,y-.06*Math.sin(t*Math.PI),z);}
-  for(let i=0;i<7;i++)for(let j=0;j<2;j++){const a=i*3+j;idx.push(a,a+3,a+1,a+1,a+3,a+4);}
+  for(let i=0;i<10;i++)for(let j=0;j<2;j++){const a=i*3+j;idx.push(a,a+3,a+1,a+1,a+3,a+4);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return g;
 })();
-const palmMats=[material(0x467543,{side:T.DoubleSide}),material(0x7d9d4c,{side:T.DoubleSide})];
+const palmMats=[material(0x426b3e,{side:T.DoubleSide,flatShading:false}),material(0x77964b,{side:T.DoubleSide,flatShading:false})];
 function tree(parent, x, y, z, scale, angle, palm = false) {
   const g = groupAt(parent, x, y, z, angle, scale);
   if (palm) {
-    put(g, cylinder, mats.bark, .12, 1.12, 0, .12, 2.35, .12, 0, -.10);
-    put(g, cylinder, mats.bark, .28, 2.30, 0, .09, .3, .09);
-    for(let i=0;i<8;i++){const a=i*TAU/8;put(g,frondGeometry,palmMats[i%2],.28,2.50,0,.8+i%3*.13,1,.88+i%3*.08,a);}
-    put(g, stone, mats.bark, .23, 2.42, .16, .15, .16, .15);
+    // Three tapered overlapping segments produce a curved palm trunk.
+    const segments=[[.025,.42,.13,.88,-.06],[.12,1.24,.105,.87,-.15],[.29,2.05,.087,.90,-.23]];
+    for(const [x,y,w,h,rz] of segments)put(g,trunkShape,mats.bark,x,y,0,w,h,w,0,rz);
+    for(let i=0;i<9;i++){
+      const a=i*TAU/9;
+      put(g,frondGeometry,palmMats[i%2],.39,2.48,0,.87+i%3*.12,1+i%2*.16,.90+i%3*.08,a);
+    }
+    for(let i=0;i<3;i++){const a=i*TAU/3;put(g,stone,mats.bark,.39+Math.cos(a)*.12,2.37,Math.sin(a)*.12,.11,.14,.11);}
   } else {
-    put(g, cylinder, mats.bark, 0, .9, 0, .12, 1.9, .12);
-    put(g, leaf, mats.deepGreen, -.43, 1.66, .05, .75, .9, .7, .4);
-    put(g, leaf, mats.green, .38, 1.94, -.13, .85, 1.16, .72, 1.3);
-    put(g, leaf, mats.lightGreen, -.04, 2.42, .08, .73, .94, .69, -.3);
+    const tall=Math.sin(angle*3.1)>.55,stem=tall?2.45:1.88;
+    put(g,trunkShape,mats.bark,0,stem*.49,0,.15,stem,.15);
+    for(const sign of [-1,1]){
+      put(g,trunkShape,mats.bark,sign*.20,stem*.78,.05,.077,.79,.077,0,sign*-.50);
+    }
+    const crown=tall?1.12:1;
+    put(g,treeCrown,mats.leafDark,-.40,stem*.87,.14,.76,.78*crown,.69,.4);
+    put(g,treeCrown,mats.deepGreen,.38,stem*.91,-.21,.82,.83*crown,.74,1.3);
+    put(g,treeCrown,mats.green,.12,stem+.33,.19,.82,.89*crown,.81,-.3);
+    put(g,treeCrown,mats.lightGreen,-.24,stem+.58,-.16,.60,.68*crown,.59,.9);
   }
 }
 
@@ -133,15 +170,32 @@ const roofGeometry = (() => {
     0, 1, -1, 1, 0, -1, 1, 0, 1, 0, 1, 1,
   ], 3));
   geo.setIndex([0, 2, 1, 3, 5, 4, 6, 8, 7, 6, 9, 8, 10, 12, 11, 10, 13, 12]);
+  const uv=[];
+  for(let i=0;i<14;i++){const a=geo.attributes.position;uv.push((a.getZ(i)+1)*.5,(a.getX(i)+1)*.5);}
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.computeVertexNormals();
   return geo;
 })();
-
+function tileTexture(){
+  const n=128,bytes=new Uint8Array(n*n*4),random=seeded(71);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const row=Math.floor(y/16),u=(x+(row%2)*8)%16,v=y%16;
+    const seam=v<2||u<1?.60:.87+.09*Math.sin(u/16*Math.PI)+random()*.04;
+    const k=(y*n+x)*4;bytes[k]=bytes[k+1]=bytes[k+2]=Math.round(255*seam);bytes[k+3]=255;
+  }
+  const t=new T.DataTexture(bytes,n,n,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
+}
+const roofMap=tileTexture(),roofMaterials=new Map();
+function roofMaterial(accent){
+  if(!roofMaterials.has(accent)){const m=accent.clone();m.map=roofMap;m.flatShading=false;roofMaterials.set(accent,m);}
+  return roofMaterials.get(accent);
+}
 function cottage(parent, x, y, z, angle, accent = mats.roof, scale = 1) {
   const g = groupAt(parent, x, y, z, angle, scale);
   put(g, box, mats.paleStone, 0, .13, 0, 2.3, .26, 1.8);
   put(g, box, mats.plaster, 0, 1.04, 0, 2.1, 1.7, 1.6);
-  put(g, roofGeometry, accent, 0, 1.86, 0, 1.27, .88, 1.05);
+  put(g, roofGeometry, roofMaterial(accent), 0, 1.86, 0, 1.27, .88, 1.05);
+  put(g,box,mats.roofDark,0,2.75,0,.105,.095,2.14);
   put(g, box, mats.bark, 0, .67, .82, .46, 1.08, .10);
   put(g, box, mats.window, -.65, 1.12, .83, .4, .45, .05);
   put(g, box, mats.window, .65, 1.12, .83, .4, .45, .05);
@@ -159,12 +213,34 @@ function cottage(parent, x, y, z, angle, accent = mats.roof, scale = 1) {
     put(g,box,mats.window,sign*1.07,1.17,.23,.04,.42,.45);
   }
   for(const z of [-.78,.78])put(g,box,mats.timber,0,1.72,z,2.19,.12,.12);
-  for(let i=0;i<5;i++)for(const sign of [-1,1]){
-    const x=sign*(.20+i*.18),y=2.74-Math.abs(x)*.69;
-    put(g,box,accent,x,y,0,.034,.045,2.03);
+  // Window shutters, crossbars, timber-framed walls and an entry canopy.
+  for(const sign of [-1,1]){
+    const x=sign*.65;
+    for(const dx of [-.26,.26])put(g,box,mats.teal,x+dx,1.12,.873,.115,.50,.045);
+    put(g,box,mats.timber,x,1.12,.887,.40,.035,.035);
+    put(g,box,mats.dark,sign*1.06,1.50,0,.08,.08,1.58);
+    put(g,box,mats.mortar,sign*.93,.25,.83,.25,.19,.07);
+    put(g,box,mats.timber,sign*.43,.77,1.31,.055,1.35,.055);
+    put(g,box,mats.timber,sign*.43,.12,1.27,.065,.18,.065);
   }
+  const canopy=put(g,box,roofMaterial(accent),0,1.45,1.10,1.02,.08,.68);
+  canopy.rotation.x=.22;
+  put(g,box,mats.paleStone,0,.035,1.38,.9,.09,.28);
+  put(g,box,mats.brass||mats.window,.15,.65,.885,.05,.06,.035);
+  put(g,box,mats.timber,0,1.76,.84,.09,.35,.075);
 }
 
+// Larger buildings reuse the same cottage style, scaled to the village.
+function warehouse(parent,x,y,z,angle){
+  const g=groupAt(parent,x,y,z,angle,.85);
+  put(g,box,mats.paleStone,0,.17,0,2.85,.34,1.88);
+  put(g,box,mats.timber,0,1.05,0,2.68,1.7,1.72);
+  put(g,roofGeometry,roofMaterial(mats.roofOchre),0,1.91,0,1.55,.70,1.10);
+  put(g,box,mats.dark,0,.83,.88,1.12,1.28,.07);
+  for(const x of [-.48,-.24,0,.24,.48])put(g,box,mats.deck,x,.83,.93,.035,1.25,.04);
+  for(const x of [-1.23,1.23])put(g,box,mats.bark,x,1.06,.90,.09,1.65,.11);
+  for(const x of [-.91,.91])put(g,box,mats.window,x,1.35,.90,.32,.28,.045);
+}
 function lighthouse(parent, x, y, z) {
   const g = groupAt(parent, x, y, z);
   put(g, cylinder, mats.paleStone, 0, .17, 0, 1.0, .34, 1.0);
@@ -269,12 +345,33 @@ function waterfall(staticParent, animatedParent, island) {
 function terrainTexture(){
   const size=128,bytes=new Uint8Array(size*size*4),rand=seeded(912);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const i=(y*size+x)*4,shade=Math.round(218+20*rand()+8*Math.sin(x*Math.PI/8)*Math.cos(y*Math.PI/16));
+    const i=(y*size+x)*4,shade=Math.round(220+18*rand()+6*Math.sin(x*Math.PI/16+Math.sin(y*Math.PI/32))*Math.cos(y*Math.PI/8));
     bytes[i]=bytes[i+1]=bytes[i+2]=shade;bytes[i+3]=255;
   }
   const t=new T.DataTexture(bytes,size,size,T.RGBAFormat);
   t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;
   t.generateMipmaps=true;t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t;
+}
+function villageLayout(island,settlement){
+  if(!settlement)return [];
+  const r=island.r,out=[];
+  const candidates=[
+    {x:-r*.28,z:1,angle:.1,accent:mats.roof,scale:.82},
+    {x:r*.25,z:1.3,angle:-.35,accent:mats.teal,scale:.73},
+    {x:-r*.44,z:-r*.18,angle:.9,accent:mats.roof,scale:.62},
+    {x:r*.45,z:-r*.19,angle:-.8,accent:mats.roofOchre,scale:.66},
+    {x:-r*.35,z:r*.41,angle:.05,kind:'warehouse',scale:.85},
+    {x:r*.34,z:r*.41,angle:.15,accent:mats.roof,scale:.65},
+  ];
+  for(const b of candidates){
+    const radius=b.kind==='warehouse'?1.55:1.56*b.scale;
+    if(out.some(a=>Math.hypot(a.x-b.x,a.z-b.z)<a.radius+radius+.30))continue;
+    if(Math.hypot(b.x,b.z)+radius>coastlineRadius(island,Math.atan2(b.z,b.x))*.89)continue;
+    if([9,16].includes(island.seed)&&Math.hypot(b.x+.8,b.z+.3)<radius+1.30)continue;
+    if(island.seed===3&&Math.hypot(b.x+.2,b.z+.8)<radius+1.05)continue;
+    out.push({...b,radius});
+  }
+  return out;
 }
 export function createWorld(scene) {
   const staticSource = new T.Group();
@@ -297,26 +394,30 @@ export function createWorld(scene) {
     root.add(terrainMesh);terrainMeshes.push(terrainMesh);
 
     const settlement = [0,3,5,9,13,16,19].includes(island.seed);
-    const treeCount = settlement ? 14 : 21;
+    const treeCount=settlement?18:27;
+    const buildings=villageLayout(island,settlement);
+    const clearLand=(x,z,pad=0)=>buildings.every(b=>Math.hypot(x-b.x,z-b.z)>b.radius+pad)&&(!settlement||z<.2||Math.abs(x)>.72+pad);
     for (let i = 0; i < treeCount; i++) {
       const a = rand() * TAU, r = island.r * (.3 + rand() * .39);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       // Leave space for houses near the southern side of settlement islands.
-      if (settlement && z > -.2 && Math.abs(x) < island.r * .55) continue;
-      if (island.seed === 1 && Math.hypot(x, z) < 3) continue;
-      tree(g, x, surface(island, x, z), z, .68 + rand() * .56, rand() * TAU, i % 3 === 0);
+      if(!clearLand(x,z,.85))continue;
+      if ([1,9,16].includes(island.seed)&&Math.hypot(x+.8,z+.3)<2.6)continue;
+      if ([3,6,11,15,18].includes(island.seed)&&Math.hypot(x+.2,z+.8)<1.9)continue;
+      tree(g,x,surface(island,x,z),z,.67+rand()*.63,rand()*TAU,i%3===0);
     }
     for (let i = 0; i < 10; i++) {
       const a = rand() * TAU;
       const rr = coastlineRadius(island, a) * (.77 + rand() * .13);
       const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-      put(g, stone, i % 3 ? mats.stone : mats.paleStone, x, surface(island, x, z) + .12, z,
+      if(!clearLand(x,z,.45))continue;
+      put(g, rockShape, i % 3 ? mats.stone : mats.paleStone, x, surface(island, x, z) + .12, z,
         .45 + rand() * .7, .35 + rand() * .65, .4 + rand() * .65, rand() * TAU);
     }
     for(let i=0;i<17;i++){
       const a=rand()*TAU,rr=coastlineRadius(island,a)*(.58+rand()*.22);
       const x=Math.cos(a)*rr,z=Math.sin(a)*rr;
-      if(settlement&&z>0&&Math.abs(x)<island.r*.55)continue;
+      if(!clearLand(x,z,.30))continue;
       put(g,leaf,i%2?mats.deepGreen:mats.lightGreen,x,surface(island,x,z)+.13,z,.25+rand()*.25,.24+rand()*.32,.25+rand()*.22,rand()*TAU);
     }
     if([1,4,6].includes(island.seed))for(let i=0;i<5;i++){
@@ -327,24 +428,22 @@ export function createWorld(scene) {
     const extra=groupAt(detailSource,island.x,0,island.z);
     for(let i=0;i<32;i++){
       const a=rand()*TAU,rr=coastlineRadius(island,a)*(.72+rand()*.16),x=Math.cos(a)*rr,z=Math.sin(a)*rr;
-      if(settlement&&z>0&&Math.abs(x)<island.r*.48)continue;
+      if(!clearLand(x,z,.25))continue;
       const y=surface(island,x,z);
       for(let j=0;j<3;j++)put(extra,cone,j===1?mats.lightGreen:mats.deepGreen,x+(j-1)*.12,y+.14,z,.055,.28+rand()*.20,.055,rand()*TAU,(j-1)*.20);
       if(i%5===0)put(extra,leaf,mats.canvas,x,y+.31,z,.10,.08,.10);
     }
     if (settlement) {
-      cottage(g, -island.r * .28, surface(island, -island.r * .28, 1), 1, .1, mats.roof, .82);
-      cottage(g, island.r * .25, surface(island, island.r * .25, 1.3), 1.3, -.35, mats.teal, .73);
+      for(const b of buildings){const y=surface(island,b.x,b.z);if(b.kind==='warehouse')warehouse(g,b.x,y,b.z,b.angle);else cottage(g,b.x,y,b.z,b.angle,b.accent,b.scale);}
       // Follow the ground instead of a single floating rectangular road.
       for(let i=0;i<12;i++){
         const z=1.6+i*(island.r*.79-1.6)/12,x=.16*Math.sin(i*.65),dz=(island.r*.79-1.6)/12;
         const y=surface(island,x,z);
-        const tile=put(g,box,mats.deck,x,y+.07,z,.64,.075,Math.max(.22,dz+.05),.10*Math.cos(i*.65));
+        const tile=put(g,box,mats.mortar,x,y+.07,z,.64,.075,Math.max(.22,dz+.05),.10*Math.cos(i*.65));
         tile.rotation.x=-Math.atan2(surface(island,x,z+dz*.5)-surface(island,x,z-dz*.5),dz);
       }
       if(island.r>=7){
-        const x=-island.r*.44,z=-island.r*.18;
-        cottage(g,x,surface(island,x,z),z,.9,mats.roof,.62);
+        // Fences alongside the village approach.
         for(let i=0;i<5;i++){
           const xx=island.r*.19+i*.29,zz=island.r*.40,yy=surface(island,xx,zz);
           put(extra,box,mats.timber,xx,yy+.23,zz,.07,.46,.07);
@@ -367,8 +466,22 @@ export function createWorld(scene) {
         1.1 + rand() * .3, 1.45 + rand() * .9, 1.2, rand() * TAU);
     }
   }
-  batchStatic(staticSource,root);
-  batchStatic(detailSource,details);
+  // Separate nearby island clusters for frustum culling. Keep one shared
+  // instance batch per geometry/material in each group of adjacent islands.
+  function batchRegions(source,destination,shadows){
+    const regions=new Map();
+    for(const islandGroup of source.children.slice()){
+      const x=islandGroup.position.x,z=islandGroup.position.z,key=Math.floor((x+120)/64)+':'+Math.floor((z+120)/64);
+      if(!regions.has(key))regions.set(key,new T.Group());
+      regions.get(key).add(islandGroup);
+    }
+    for(const group of regions.values()){
+      const region=new T.Group();destination.add(region);batchStatic(group,region);
+      if(!shadows)region.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+    }
+  }
+  batchRegions(staticSource,root,true);
+  batchRegions(detailSource,details,false);
   // Decorative distant islets are outside the playable boundary.
   const distant=new T.Group();root.add(distant);
   const farMat=new T.MeshStandardMaterial({color:0x71928b,roughness:1,flatShading:false});
@@ -394,9 +507,10 @@ export function createWorld(scene) {
     const stoneMat=material(0x74796d,{flatShading:false}),plantMat=material(0x557c45,{flatShading:false}),plantLight=material(0x749450,{flatShading:false});
     for(const island of ISLANDS){
       const random=seeded(island.seed+710),g=groupAt(source,island.x,0,island.z),settlement=[0,3,5,9,13,16,19].includes(island.seed);
+      const buildings=villageLayout(island,settlement),clear=(x,z,pad)=>buildings.every(b=>Math.hypot(x-b.x,z-b.z)>b.radius+pad)&&(!settlement||z<.2||Math.abs(x)>.72+pad);
       for(let i=0;i<30;i++){
         const a=random()*TAU,r=coastlineRadius(island,a)*(.39+random()*.44),x=Math.cos(a)*r,z=Math.sin(a)*r;
-        if(settlement&&z>-.2&&Math.abs(x)<island.r*.59)continue;
+        if(!clear(x,z,.40))continue;
         if(island.seed===1&&Math.hypot(x,z)<3.2)continue;
         const y=surface(island,x,z),scale=.22+random()*.40;
         put(g,crown,i%3?plantMat:plantLight,x,y+scale*.72,z,scale,scale*.88,scale*.86,random()*TAU);
@@ -404,12 +518,12 @@ export function createWorld(scene) {
       }
       for(let i=0;i<24;i++){
         const a=random()*TAU,r=coastlineRadius(island,a)*(.76+random()*.18),x=Math.cos(a)*r,z=Math.sin(a)*r;
-        if(settlement&&z>0&&Math.abs(x)<island.r*.6)continue;
+        if(!clear(x,z,.25))continue;
         const y=surface(island,x,z);
         for(let j=0;j<3;j++)put(g,cone,j%2?plantMat:plantLight,x+(j-1)*.075,y+.11,z,.035,.20+random()*.18,.035,random()*TAU,(j-1)*.24);
       }
     }
-    batchStatic(source,ultraDetails);
+    batchRegions(source,ultraDetails,false);
     // Small plants do not need individual shadow draws in the extra layer.
     ultraDetails.traverse(o=>{if(o.isMesh)o.castShadow=false;});
   }
