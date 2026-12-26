@@ -1,6 +1,6 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.1';
-import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.1';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.2';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.2';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -308,20 +308,26 @@ const trailFragmentShader=/* glsl */`
     vec3 n=texture2D(uWaterDetail,p*.29+vec2(.031,-.018)*uTime).rgb;
     vec3 m=texture2D(uWaterDetail,vec2(p.x*.83+p.y*.21,p.y*.83-p.x*.21)+vec2(-.043,.025)*uTime).rgb;
     float noiseMix=n.r*.58+m.g*.42;
-    float envelope=1.-smoothstep(.65,1.,side);
-    float center=1.-smoothstep(.12,.67,side);
-    float edgePos=.48+.16*age+(n.g-.5)*.24;
-    float brokenEdge=(1.-smoothstep(.035,.22,abs(side-edgePos)))*smoothstep(.39,.73,noiseMix);
-    float churn=smoothstep(.33,.72,n.g*.44+m.r*.56);
-    float bubbles=smoothstep(.45,.77,noiseMix);
-    float young=1.-smoothstep(.05,.37,age);
-    float fade=(1.-smoothstep(.12,1.,age))*(1.-age*.35);
-    float alpha=(center*(.23+.46*young)*churn+brokenEdge*.46+bubbles*.15)*envelope*fade*pow(clamp(vPower,0.,1.),.75);
+    // Strong aerated core at emission, irregular diverging shoulders,
+    // then a wider broken patch as the foam ages.
+    float envelope=1.-smoothstep(.76,1.,side);
+    float young=1.-smoothstep(.10,.48,age);
+    float center=1.-smoothstep(.16,.71,side);
+    float edgePos=.51+.22*age+(n.g-.5)*.17;
+    float edge=1.-smoothstep(.055,.25,abs(side-edgePos));
+    float churn=smoothstep(.24,.69,n.g*.44+m.r*.56);
+    float bubbles=smoothstep(.37,.73,noiseMix);
+    float core=center*(.26+.54*young)*mix(.46,1.,churn);
+    float arms=edge*(.24+.48*young)*mix(.40,1.,bubbles);
+    float flecks=bubbles*.25*mix(.65,1.,churn);
+    float fade=1.-smoothstep(.24,1.,age);
+    float alpha=(core+arms+flecks)*envelope*fade*pow(clamp(vPower,0.,1.),.60);
     vec2 rg=texture2D(uShoreDistance,p*uShoreScale+.5).rg;
     float shore=dot(rg,vec2(65280./65535.,255./65535.))*10.-2.;
     alpha*=smoothstep(-.10,.48,shore);
-    alpha*=mix(.78,1.,clamp(uDetail,0.,1.));
-    gl_FragColor=vec4(uFoam,clamp(alpha,0.,.70));
+    alpha*=mix(.90,1.,clamp(uDetail,0.,1.));
+    vec3 brightFoam=mix(uFoam,vec3(.92,.97,.94),.32+.34*young);
+    gl_FragColor=vec4(brightFoam,clamp(alpha,0.,.88));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -359,11 +365,12 @@ export function createOcean(scene) {
   scene.add(surface);
 
   const foamColor={value:new T.Color('#cce8df')};
-  const trailDetail={value:.65},trailLift={value:.045};
+  const trailDetail={value:.65},trailLift={value:.17};
   const trailMaterial=new T.ShaderMaterial({
     uniforms:{uTime:uniforms.uTime,uSwell:uniforms.uSwell,uFoam:foamColor,uWaterDetail:uniforms.uWaterDetail,
       uShoreDistance:uniforms.uShoreDistance,uShoreScale:uniforms.uShoreScale,uDetail:trailDetail,uLift:trailLift},
-    vertexShader:trailVertexShader,fragmentShader:trailFragmentShader,transparent:true,depthWrite:false,side:T.DoubleSide
+    vertexShader:trailVertexShader,fragmentShader:trailFragmentShader,transparent:true,depthWrite:false,side:T.DoubleSide,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
   });
   function makeWake(){
     const n=WAKE_ROWS*WAKE_COLS,geometry=new T.BufferGeometry(),history=createWakeHistory();
@@ -441,7 +448,10 @@ export function createOcean(scene) {
       surface.material.fragmentShader=level==='low'?fragmentShader:refinedFragmentShader;
       surface.material.needsUpdate=true;
       trailDetail.value=level==='low'?0:level==='medium'?.65:1;
-      trailLift.value=level==='low'?.095:.045;
+      // The ocean is tessellated coarsely at low quality. A small lift
+      // covers the gap between its linear triangles and the analytic waves.
+      // Depth testing stays enabled so hulls and terrain can still occlude foam.
+      trailLift.value=level==='low'?.43:level==='medium'?.17:level==='high'?.105:.085;
       if(level==='low')for(const slot of enemyWakes)slot.reset();
       uniforms.uDetail.value=level==='ultra'?1.1:level==='high'?1:level==='medium'?.65:0;
       const previous=surface.geometry;

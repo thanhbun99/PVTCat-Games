@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.2 — Vệt bọt rõ hơn
+
+- Tăng độ sáng, độ đậm và bề rộng gần đuôi, duy trì hai nhánh bọt phân tán và tuổi thọ 4,1 giây.
+- Tăng mẫu ngang từ 5 lên 7, bù sai khác độ cao giữa dải bọt và lưới biển theo mức chất lượng; giữ kiểm tra chiều sâu.
+- Không đổi shader màu biển, gameplay hoặc tài nguyên bên ngoài.
+
 ## Alpha 0.6.1 — Dynamic Ship Wake
 
 - Thay mặt phẳng vệt tàu cố định bằng ribbon lưu lịch sử vị trí, tốc độ và tuổi bọt; vệt cũ không xoay theo tàu, tan dần khi dừng.

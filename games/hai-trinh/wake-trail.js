@@ -1,5 +1,5 @@
 // Fixed-capacity world-space history, independent of the renderer.
-export const WAKE_ROWS=128, WAKE_COLS=5;
+export const WAKE_ROWS=128, WAKE_COLS=7;
 const LIFE=4.1, STEP=.36;
 export function createWakeHistory(){
   const data=Array.from({length:WAKE_ROWS},()=>({x:0,z:0,nx:0,nz:0,born:0,power:0,cut:false}));
@@ -39,7 +39,7 @@ export function createWakeHistory(){
     let n=0;
     for(let i=0;i<count;i++){
       const p=at(i),age=Math.max(0,clock-p.born),t=Math.min(1,age/LIFE);
-      const width=.48+p.power*.52+age*(.30+.24*p.power);
+      const width=.62+p.power*.76+age*(.24+.32*p.power);
       const drift=Math.sin(p.born*2.3+p.x*.18+p.z*.12)*age*.13;
       for(let j=0;j<WAKE_COLS;j++){
         const side=j/(WAKE_COLS-1)*2-1,k=i*WAKE_COLS+j;
