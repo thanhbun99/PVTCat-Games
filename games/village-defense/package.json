@@ -1,10 +1,10 @@
 {
   "name": "pvtcat-thanh-lang",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check game.js && node --check world.js && node --check simulation.js",
-    "test": "node simulation.test.mjs"
+    "check": "node verify.mjs",
+    "test": "node simulation.test.mjs && node presentation.test.mjs"
   }
 }

@@ -1,39 +1,55 @@
-# Thanh Lang - Alpha 0.2.0
+# Thanh Lang - Demo Alpha 0.4.0
 
-Browser-only 3D village defense. This directory is independent of Hai Trinh.
-Uses the repository's existing `../../shared/three.js` (Three.js 0.160.1 via CDN).
-No new framework, asset CDN, paid service or build pipeline is introduced.
-The initial library load requires internet access; this is not yet a PWA.
+Single-player 3D village defense for the browser. Open `games/village-defense/` on
+GitHub Pages. This directory does not modify Hai Trinh or the shared engine.
 
-## Changes
+## Included in this release
 
-- Reorganized HUD: resource counters and rates, settlement goals, separate wave panel,
-  contextual building inspector, interactive minimap, categorized construction cards,
-  pause/speed controls, quality settings and local save status.
-- Human-scale buildings, weathered procedural materials, shingle roofs, smooth-edged
-  dirt roads, varied facades, alpha-tested foliage and instanced structural details.
-- Construction timers, production with automatic worker allocation, housing capacity,
-  population growth, barracks recruitment, automatic guards/towers, five manually
-  triggered raids, destructible structures, gates, upgrades and repairs.
-- Bounded simulation: 70 buildings, 12 guards, up to 20 enemies per wave.
-- Versioned, validated localStorage saves between raids. Failed/unfinished raids
-  do not overwrite the last between-raid save. No cloud synchronization.
+- Merges the previously local 0.3 visual work: 512px procedural surface maps,
+  sky, softer terrain transitions, stream texture animation and building props.
+  Removes front-yard fences that visually blocked building entrances.
+- New title menu: new village, resume/checkpoint summary and settings. The 3D
+  scene loads only after starting; returning to the title stops simulation and drawing.
+- Three real graphics profiles, with balanced as the default. Profiles change
+  drawing-buffer budget, shadow resolution, grass instance count and anisotropy.
+  Lighting brightness and game rules do not change between profiles.
+- Gesture-initialized Web Audio synthesis: interface/build/recruitment cues,
+  attack warning, result cues, a quiet wind bed and occasional bird calls.
+  Master volume, sound and ambience toggles persist. No audio files are downloaded.
+- Victory/defeat dialogs with actual session statistics, continue-building after
+  victory, and restore-checkpoint after defeat. Starting over requires confirmation.
+- Three loading milestones, error/reload/low-quality recovery, and a single scene
+  reused across restarts. No false byte-progress indicator.
+- Same save key/schema v2 and unchanged simulation rules. Failed raids do not
+  overwrite the last between-raid checkpoint. Saves remain local to the browser.
 
-## Validation
+## Graphics budgets
 
-Run `npm run check` and `npm test` from this directory. No npm install is needed.
-The 14 model tests cover footprints, placement, construction, resource charging,
-recruitment, upgrades, gates, wave transitions, defeat, save validation and routing.
-HUD rectangle checks were run at 1920x1080, 1366x768, 1024x768, 800x600 and 390x844.
-These are code/layout checks, not a recorded play session or a GPU benchmark.
+| Profile | Pixel-ratio cap | Drawing-buffer pixel cap | Shadow map | Grass | Frame cap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Low | 1 | 1,440,000 | Off | Off | 30 |
+| Balanced | 1.25 | 2,304,000 | 1024 | 45% | 60 |
+| High | 1.75 | 3,686,400 | 2048 | 100% | 60 |
 
-## Known limitations
+These are limits, not measured FPS guarantees. Surface maps are shared; geometry
+and materials are reused/instanced. The asset manifest inventories ownership,
+engine dependency and budgets. No new framework, hosted service or build CI job.
 
-This remains an alpha, not a release-quality replacement for a commercial reference.
-3D appearance and frame rate on user hardware are not confirmed for this revision.
-Assets are procedural, not production sculpted/rigged GLB models. Civilian road
-movement is presentation-only: economic output is computed per staffed building.
-Alarm currently hides civilians in shelter rather than simulating individual evacuation.
-The AI uses a coarse grid and attacks blockers when no route exists. Units do not
-form formations, stand on walls, or have sophisticated line-of-sight decisions.
-Combat balance and long-session behavior still need a later dedicated validation pass.
+## Development and release
+
+Run `npm run check` and `npm test` here. No npm install is needed. The checker
+validates runtime JavaScript syntax, local module paths, release query versions,
+unique HTML IDs, manifest and a 150 KiB own-source budget (not total game size).
+
+The existing shared Three.js entry is pinned to 0.160.1 via jsDelivr. The first
+engine request still requires internet access. This is not a PWA/offline package.
+Do not overwrite `../../shared/three.js` when updating this game.
+
+## Validation and limitations
+
+See `QA.md`. This is a demo alpha, not a finished commercial product. Models are
+procedural, not professionally sculpted/rigged GLB assets. Ambient audio is
+synthesized, not a recorded or mastered soundtrack. Civilian movement remains
+visual; production is computed per staffed building. Alarm hides civilians in
+shelter, and AI remains a coarse-grid prototype. No multiplayer, account system,
+cloud save, payments, full mobile controls or production performance certification.
