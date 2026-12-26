@@ -2,6 +2,8 @@ import * as T from '../../shared/three.js';
 
 const MAX_SHOTS = 64;
 const MAX_PARTICLES = 384;
+const MAX_SOFT=192;
+const SOFT_LIMIT={low:40,medium:96,high:144,ultra:192};
 const SHOT_SPEED = 26;
 const SHOT_RANGE = 52;
 const SHIP_RADIUS = 1.9;
@@ -33,9 +35,10 @@ export function createCombat(scene, {
   const particles = Array.from({ length: MAX_PARTICLES }, () => ({
     active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
     life: 0, total: 0, from: 0, to: 0, alpha: 0, gravity: 0, stretch: 1,
-    spin: 0, rotation: 0, r: 1, g: 1, b: 1,
+    spin: 0, rotation: 0, r: 1, g: 1, b: 1, soft:false, floor:0,
   }));
-  let particleLimit = PARTICLE_LIMIT.medium;
+  let particleLimit = PARTICLE_LIMIT.medium, softLimit=SOFT_LIMIT.medium;
+  let damageTimers=new WeakMap();
   let particleCursor = 0;
   let shotCursor = 0;
   let rng = 39031;
@@ -91,10 +94,58 @@ export function createCombat(scene, {
   particleMesh.instanceColor.setUsage(T.DynamicDrawUsage);
   particleMesh.count = 0;
   scene.add(particleMesh);
+  // A single procedural soft sprite, shared by smoke, flame and spray.
+  // Billboard orientation is calculated in view space in the vertex shader.
+  const n=64,texels=new Uint8Array(n*n*4);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const u=(x+.5)/n*2-1,v=(y+.5)/n*2-1;
+    const edge=Math.hypot(u,v)+.07*Math.sin(u*11+v*5)*Math.cos(v*9-u*4);
+    const t=Math.max(0,1-edge),alpha=t*t*(3-2*t);
+    const i=(y*n+x)*4;texels[i]=texels[i+1]=texels[i+2]=255;texels[i+3]=Math.round(alpha*255);
+  }
+  const softMap=new T.DataTexture(texels,n,n,T.RGBAFormat);
+  softMap.minFilter=softMap.magFilter=T.LinearFilter;softMap.needsUpdate=true;
+  const softGeo=new T.PlaneGeometry(2,2);
+  const softAlpha=new T.InstancedBufferAttribute(new Float32Array(MAX_SOFT),1).setUsage(T.DynamicDrawUsage);
+  softGeo.setAttribute('effectAlpha',softAlpha);
+  const softMaterial=new T.ShaderMaterial({
+    uniforms:{uSoftMap:{value:softMap}},transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:`
+      attribute float effectAlpha;
+      varying vec2 vUV;
+      varying vec3 vEffectColor;
+      varying float vEffectAlpha;
+      void main(){
+        vUV=uv;vEffectColor=instanceColor;vEffectAlpha=effectAlpha;
+        vec4 center=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+        vec2 size=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+        center.xy+=position.xy*size;
+        gl_Position=projectionMatrix*center;
+      }
+    `,
+    fragmentShader:`
+      uniform sampler2D uSoftMap;
+      varying vec2 vUV;
+      varying vec3 vEffectColor;
+      varying float vEffectAlpha;
+      void main(){
+        float a=texture2D(uSoftMap,vUV).a*vEffectAlpha;
+        if(a<.006)discard;
+        gl_FragColor=vec4(vEffectColor,a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const softMesh=new T.InstancedMesh(softGeo,softMaterial,MAX_SOFT);
+  softMesh.name='Soft smoke, flame and spray';softMesh.frustumCulled=false;softMesh.renderOrder=4;
+  softMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  softMesh.setColorAt(0,new T.Color(0xffffff));softMesh.instanceColor.setUsage(T.DynamicDrawUsage);
+  softMesh.count=0;scene.add(softMesh);
 
   function emit(position, {
     count, tint, speed = 1, rise = 1, from = 0.14, to = 0.04,
-    life = 0.7, alpha = 0.9, gravity = -3, stretch = 1,
+    life = 0.7, alpha = 0.9, gravity = -3, stretch = 1, soft=false, floor=0, biasX=0,biasZ=0,
   }) {
     const n = Math.max(1, Math.round(count * particleLimit / MAX_PARTICLES));
     color.set(tint);
@@ -106,10 +157,10 @@ export function createCombat(scene, {
       const shade = 0.82 + random() * 0.3;
       Object.assign(p, {
         active: true, x: position.x, y: position.y, z: position.z,
-        vx: Math.sin(angle) * travel, vz: Math.cos(angle) * travel,
+        vx: Math.sin(angle) * travel+biasX, vz: Math.cos(angle) * travel+biasZ,
         vy: rise * (0.55 + random() * 0.7), total: life * (0.8 + random() * 0.4),
         life: 0, from: from * (0.75 + random() * 0.5), to,
-        alpha, gravity, stretch, spin: (random() - 0.5) * 4,
+        alpha, gravity, stretch, soft, floor, spin: (random() - 0.5) * 4,
         rotation: angle, r: color.r * shade, g: color.g * shade, b: color.b * shade,
       });
       p.life = p.total;
@@ -120,18 +171,43 @@ export function createCombat(scene, {
     if (kind === 'treasure') {
       emit(position, { count: 28, tint: 0xffd26e, speed: 2.9, rise: 3.8, from: 0.15, to: 0.03, life: 1.05, gravity: -4 });
     } else if (kind === 'explosion') {
-      emit(position, { count: 30, tint: 0xffad48, speed: 4.1, rise: 3.2, from: 0.38, to: 0.13, life: 0.72, gravity: -1.5 });
-      emit(position, { count: 23, tint: 0x666d6a, speed: 1.5, rise: 1.8, from: 0.32, to: 1.08, life: 1.7, alpha: 0.52, gravity: 0.1 });
+      emit(position,{count:5,tint:0xffe6aa,speed:.8,rise:.8,from:1.10,to:1.80,life:.20,alpha:1,gravity:0,soft:true});
+      emit(position,{count:23,tint:0xff8c32,speed:3.3,rise:2.6,from:.55,to:1.05,life:.65,alpha:.91,gravity:-.8,soft:true});
+      emit(position,{count:24,tint:0x454947,speed:1.65,rise:2.4,from:.55,to:1.65,life:2.4,alpha:.66,gravity:.08,soft:true});
+      emit(position,{count:24,tint:0x9e6d3e,speed:5.0,rise:4.7,from:.16,to:.065,life:1.05,gravity:-8,stretch:3.2});
+      emit(position,{count:12,tint:0xffce68,speed:5.7,rise:3.4,from:.065,to:.012,life:.57,gravity:-6,stretch:3.0});
     } else if (kind === 'hit') {
-      emit(position, { count: 17, tint: 0xcaa174, speed: 2.4, rise: 2.6, from: 0.16, to: 0.05, life: 0.7, gravity: -5 });
-      emit(position,{count:9,tint:0xffbd63,speed:3.7,rise:2.1,from:.085,to:.015,life:.35,gravity:-7,stretch:2.2});
-      emit(position, { count: 8, tint: 0xe7d9bd, speed: 0.8, rise: 1.1, from: 0.2, to: 0.6, life: 0.6, alpha: 0.55, gravity: 0 });
+      emit(position,{count:4,tint:0xffe2a0,speed:.5,rise:.4,from:.55,to:.85,life:.15,alpha:.94,gravity:0,soft:true});
+      emit(position,{count:22,tint:0xc19869,speed:3.6,rise:3.3,from:.13,to:.055,life:.90,gravity:-7,stretch:3.1});
+      emit(position,{count:12,tint:0xffb64c,speed:4.8,rise:2.9,from:.07,to:.012,life:.40,gravity:-7,stretch:2.6});
+      emit(position,{count:13,tint:0x666058,speed:1.0,rise:1.5,from:.26,to:.95,life:1.35,alpha:.61,gravity:0,soft:true});
     } else if (kind === 'muzzle') {
-      emit(position, { count: 8, tint: 0xffd88f, speed: 1.5, rise: 0.4, from: 0.3, to: 0.02, life: 0.16, gravity: 0 });
-      emit(position, { count: 14, tint: 0xb9b6aa, speed: 0.85, rise: 1.1, from: 0.24, to: 0.82, life: 0.95, alpha: 0.58, gravity: 0.15 });
+      emit(position,{count:5,tint:0xffd88f,speed:1.7,rise:.4,from:.43,to:.13,life:.14,gravity:0,soft:true});
+      emit(position,{count:14,tint:0xc2bdb2,speed:1.0,rise:1.0,from:.28,to:1.0,life:1.2,alpha:.61,gravity:.05,soft:true});
+    } else if(kind==='sink'){
+      emit(position,{count:13,tint:0xc7e9e3,speed:2.3,rise:1.25,from:.28,to:.80,life:.8,alpha:.56,gravity:-1.3,soft:true});
+      emit(position,{count:10,tint:0xaad7da,speed:2.8,rise:2.2,from:.075,to:.018,life:.50,gravity:-8,stretch:2.5});
     } else {
-      emit(position, { count: 20, tint: 0xc6eee5, speed: 2.4, rise: 3.6, from: 0.12, to: 0.03, life: 0.65, gravity: -9, stretch: 1.9 });
+      emit(position,{count:20,tint:0xc6eee5,speed:2.4,rise:3.6,from:.12,to:.03,life:.65,gravity:-9,stretch:1.9});
+      emit(position,{count:7,tint:0xd9f2ee,speed:1.8,rise:.65,from:.22,to:.68,life:.55,alpha:.48,gravity:-1.4,soft:true});
     }
+  }
+
+  // Continuous cosmetic damage effects. WeakMap state is cleared on restart.
+  const damagePoint=new T.Vector3();
+  function damage(ship,fraction,dt,sinking=false){
+    if(!ship?.visible||!(dt>0)||(!sinking&&fraction>.67))return;
+    const interval=sinking?.32:fraction<=.34?.23:.48;
+    let timer=(damageTimers.get(ship)||0)-dt;
+    if(timer>0){damageTimers.set(ship,timer);return;}
+    damageTimers.set(ship,interval);
+    const x=(random()-.5)*.8,z=-.8+random()*1.7,h=ship.rotation.y;
+    damagePoint.set(ship.position.x+x*Math.cos(h)+z*Math.sin(h),Math.max(.15,ship.position.y+1.15),ship.position.z-x*Math.sin(h)+z*Math.cos(h));
+    if(sinking){
+      damagePoint.y=.13;burst(damagePoint,'sink');return;
+    }
+    emit(damagePoint,{count:fraction<=.34?4:2,tint:0x414844,speed:.42,rise:1.35,from:.32,to:1.1,life:1.9,alpha:.53,gravity:.12,soft:true,biasX:.38,biasZ:-.16});
+    if(fraction<=.34)emit(damagePoint,{count:2,tint:0xff9a42,speed:.34,rise:.72,from:.28,to:.14,life:.47,alpha:.83,gravity:0,soft:true});
   }
 
   // Sampling is bounded by the maximum projectile range; refine the first
@@ -170,7 +246,7 @@ export function createCombat(scene, {
     shotMesh.instanceMatrix.needsUpdate = true;
     if (shotMesh.instanceColor) shotMesh.instanceColor.needsUpdate = true;
 
-    let particleCount = 0;
+    let particleCount = 0,softCount=0;
     for (let i = 0; i < particleLimit; i++) {
       const p = particles[i];
       if (!p.active) continue;
@@ -180,16 +256,22 @@ export function createCombat(scene, {
       transform.rotation.set(p.rotation * 0.7, p.rotation, p.rotation * 0.4);
       transform.scale.set(size, size * p.stretch, size);
       transform.updateMatrix();
-      particleMesh.setMatrixAt(particleCount, transform.matrix);
-      color.setRGB(p.r, p.g, p.b);
-      particleMesh.setColorAt(particleCount, color);
-      alphaAttribute.setX(particleCount, p.alpha * Math.min(1, remaining * 2));
-      particleCount++;
+      color.setRGB(p.r,p.g,p.b);
+      const opacity=p.alpha*Math.min(1,remaining*2);
+      if(p.soft){
+        if(softCount>=softLimit)continue;
+        softMesh.setMatrixAt(softCount,transform.matrix);softMesh.setColorAt(softCount,color);
+        softAlpha.setX(softCount,opacity);softCount++;
+      }else{
+        particleMesh.setMatrixAt(particleCount,transform.matrix);particleMesh.setColorAt(particleCount,color);
+        alphaAttribute.setX(particleCount,opacity);particleCount++;
+      }
     }
     particleMesh.count = particleCount;
     particleMesh.instanceMatrix.needsUpdate = true;
     particleMesh.instanceColor.needsUpdate = true;
     alphaAttribute.needsUpdate = true;
+    softMesh.count=softCount;softMesh.instanceMatrix.needsUpdate=true;softMesh.instanceColor.needsUpdate=true;softAlpha.needsUpdate=true;
   }
 
   function fire(ship, heading, hostile = false) {
@@ -267,6 +349,7 @@ export function createCombat(scene, {
       p.z += p.vz * elapsed;
       p.y += p.vy * elapsed;
       p.vy += p.gravity * elapsed;
+      if(p.y<-.12){p.active=false;continue;}
       const drag = Math.exp(-elapsed * 0.65);
       p.vx *= drag;
       p.vz *= drag;
@@ -276,19 +359,22 @@ export function createCombat(scene, {
   }
 
   return {
-    fire, update, burst,
+    fire, update, burst, damage,
+    probeShaders(draw){const a=particleMesh.count,b=softMesh.count;try{particleMesh.count=softMesh.count=1;draw();}finally{particleMesh.count=a;softMesh.count=b;}},
     clear() {
       for (const shot of shots) shot.active = false;
       for (const particle of particles) particle.active = false;
       shotMesh.count = 0;
-      particleMesh.count = 0;
+      particleMesh.count = 0;softMesh.count=0;damageTimers=new WeakMap();
     },
     setQuality(level) {
       particleLimit = PARTICLE_LIMIT[level] || PARTICLE_LIMIT.medium;
+      softLimit=SOFT_LIMIT[level]||SOFT_LIMIT.medium;
       particleCursor %= particleLimit;
       for (let i = particleLimit; i < MAX_PARTICLES; i++) particles[i].active = false;
       syncMeshes();
     },
+    get activeEffects(){return particleMesh.count+softMesh.count;},
     get activeShots() { return shots.reduce((count, shot) => count + Number(shot.active), 0); },
   };
 }

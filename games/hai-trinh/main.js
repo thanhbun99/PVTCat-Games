@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.7';
-import { createUI } from './ui.js?v=0.6.7';
-import { createWorld } from './world.js?v=0.6.7';
-import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.7';
-import { createOcean } from './ocean.js?v=0.6.7';
-import { createWeather } from './weather.js?v=0.6.7';
-import { createCombat } from './combat.js?v=0.6.7';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.8';
+import { createUI } from './ui.js?v=0.6.8';
+import { createWorld } from './world.js?v=0.6.8';
+import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.8';
+import { createOcean } from './ocean.js?v=0.6.8';
+import { createWeather } from './weather.js?v=0.6.8';
+import { createCombat } from './combat.js?v=0.6.8';
 import { createControls } from './controls.js';
-import { createAudio } from './audio.js?v=0.6.7';
-import { createMinimap } from './minimap.js?v=0.6.7';
+import { createAudio } from './audio.js?v=0.6.8';
+import { createMinimap } from './minimap.js?v=0.6.8';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -95,7 +95,7 @@ export async function bootGame() {
       enemy.hp = Math.max(0, enemy.hp - damage);
       if (enemy.hp === 0) {
         enemy.sinking = .01;
-        combat.burst(enemy.ship.position, 'explosion'); audio.play('explosion');
+        combat.burst(new T.Vector3(enemy.ship.position.x,1.15,enemy.ship.position.z), 'explosion'); audio.play('explosion');
         points += 150; ui.stats(score, hp, points); ui.toast('+150 · Đánh chìm tàu hải tặc');
       }
     },
@@ -260,8 +260,11 @@ export async function bootGame() {
       if (enemy.hp <= 0) {
         if (enemy.ship.visible) {
           enemy.sinking += dt;
-          enemy.ship.position.y = -enemy.sinking * .9;
-          enemy.ship.rotation.z = Math.min(.7, enemy.sinking * .2);
+          const t=Math.min(1,enemy.sinking/5.5);
+          enemy.ship.position.y=-4.95*t*t;
+          enemy.ship.rotation.z=Math.min(.92,enemy.sinking*.22);
+          enemy.ship.rotation.x=Math.min(.35,enemy.sinking*.065);
+          combat.damage(enemy.ship,0,dt,true);
           if (enemy.sinking > 5.5) enemy.ship.visible = false;
         }
         continue;
@@ -293,6 +296,7 @@ export async function bootGame() {
       enemy.ship.userData.farCloth=distance>55;
       animateShip(enemy.ship, time + enemy.x, enemy.speed, weather.roughness, 0);
       ocean.alignShip(enemy.ship,time);
+      combat.damage(enemy.ship,enemy.hp/3,dt);
     }
   }
   function simulate(dt) {
@@ -316,6 +320,7 @@ export async function bootGame() {
       }
     }
     updateEnemies(dt);
+    combat.damage(player,hp/100,dt);
     combat.update(dt, player, enemies);
     if (hp <= 0) showResult(false);
     else if (score === TREASURE_COUNT && !exploring) showResult(true);
@@ -413,7 +418,7 @@ export async function bootGame() {
   function tryQuality(level){
     settings.quality=level;shaderFailure=false;shaderErrorText='';
     applyQuality();updateShadowCenter();
-    ocean.probeShaders(()=>{renderer.compile(scene,camera);renderer.render(scene,camera);});
+    ocean.probeShaders(()=>combat.probeShaders(()=>{renderer.compile(scene,camera);renderer.render(scene,camera);}));
     if(shaderFailure)throw new Error(shaderErrorText||'Không biên dịch được shader WebGL.');
     if(renderer.getContext().isContextLost())throw new Error('WebGL context lost');
   }
@@ -434,7 +439,7 @@ export async function bootGame() {
     snapshot: () => ({ mode, exploring, score, hp, points, speed: +speed.toFixed(3), heading,
       player: { x: +player.position.x.toFixed(3), z: +player.position.z.toFixed(3) },
       quality: settings.quality, weather: settings.weather, audio: audio.enabled,
-      activeShots: combat.activeShots, enemyCount: enemies.filter(e => e.hp > 0 && e.ship.visible).length,
+      activeShots: combat.activeShots, activeEffects:combat.activeEffects, enemyCount: enemies.filter(e => e.hp > 0 && e.ship.visible).length,
       renderCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
       shaderFailure,

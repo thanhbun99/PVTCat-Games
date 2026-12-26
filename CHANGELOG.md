@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.8 — Hiệu ứng sát thương
+
+- Chớp trúng đạn, mảnh gỗ, tia lửa, khói mềm và nổ nhiều lớp; khói/lửa theo độ bền.
+- Tàu địch nghiêng và chìm dần, phát bọt nước; giữ thời gian chìm và luật sát thương.
+- Một lô sprite mềm dùng texture tự tạo; giới hạn theo mức chất lượng, kiểm tra shader lúc khởi động.
+
 ## Alpha 0.6.7 — Bọt trắng nhẹ trên gờ sóng
 
 - Bọt nhạt đi theo cùng pha gợn sóng bên mạn, loang theo nhiễu và giảm theo tốc độ, khoảng cách và mép nước.
