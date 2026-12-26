@@ -1,5 +1,5 @@
 {
-  "release": "0.5.0",
+  "release": "0.5.1",
   "engine": {
     "name": "Three.js",
     "version": "0.160.1",
@@ -24,7 +24,10 @@
         "hall-a",
         "barracks-a",
         "tower-a",
-        "wall-a"
+        "wall-a",
+        "lumber-a",
+        "quarry-a",
+        "farm-a"
       ],
       "fallback": "existing procedural models"
     }
@@ -40,5 +43,5 @@
     "highDrawingBufferPixels": 3686400
   },
   "saveSchema": 2,
-  "note": "Experimental Blender pipeline; generated GLBs are not a prerequisite for fallback rendering. Only reviewed art branch; save schema 2 retained."
+  "note": "Blender architecture and economy kit. Browser review verifies actual WebGL with local pinned engine, but not hardware GPU performance. Save schema 2 retained."
 }

@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#18251e"><meta name="description" content="Game web 3D xay lang va phong thu cua PVTCat.">
 <title>Th&#224;nh L&#224;ng &#183; PVTCat Games</title>
-<link rel="icon" href="../../shared/mark.svg"><link rel="stylesheet" href="./style.css?v=0.5.0">
-<link rel="stylesheet" href="./shell.css?v=0.5.0">
+<link rel="icon" href="../../shared/mark.svg"><link rel="stylesheet" href="./style.css?v=0.5.1">
+<link rel="stylesheet" href="./shell.css?v=0.5.1">
 </head>
 <body>
 <main id="world" aria-label="Th&#7871; gi&#7899;i 3D"></main>
@@ -21,7 +21,7 @@
   <div class="title-feature"><small>02 / DỰNG THÀNH</small><h2>Mỗi công trình đều có vai trò.</h2><p>Bố trí cổng làng, tường gỗ, tháp cung và doanh trại. Bảo vệ nhà chính.</p></div>
   <div class="title-feature"><small>03 / GIỮ LÀNG</small><h2>Chuẩn bị. Phòng thủ. Phục hồi.</h2><p>Chủ động bắt đầu mỗi đợt tấn công; sửa chữa và nâng cấp giữa các trận.</p></div>
  </aside></div>
- <footer class="title-footer"><span><strong>BLENDER ART PREVIEW 0.5.0</strong><br>Chơi đơn / Trực tiếp trên trình duyệt</span><span>Lưu trên thiết bị này. Chưa đồng bộ đám mây.<br>Ưu tiên máy tính / Chuột và bàn phím.</span></footer>
+ <footer class="title-footer"><span><strong>BLENDER ART PREVIEW 0.5.1</strong><br>Chơi đơn / Trực tiếp trên trình duyệt</span><span>Lưu trên thiết bị này. Chưa đồng bộ đám mây.<br>Ưu tiên máy tính / Chuột và bàn phím.</span></footer>
 </section>
 
 <div id="hud" hidden>
@@ -38,7 +38,7 @@
 <section id="dock" class="panel"><div id="build-hint" hidden><span id="build-message"></span><button id="rotate" title="Xoay (R)">Xoay &#8635;</button><button id="cancel" title="H&#7911;y (Esc)">H&#7911;y &#215;</button></div><nav id="tabs" aria-label="Nh&#243;m c&#244;ng tr&#236;nh"><button data-tab="civic" class="active">D&#226;n sinh</button><button data-tab="economy">Kinh t&#7871;</button><button data-tab="defense">Ph&#242;ng th&#7911;</button><span id="dock-note">Ch&#7885;n c&#244;ng tr&#236;nh &#273;&#7875; x&#226;y</span></nav><div id="cards"></div><div class="dock-footer"><span>WASD di chuy&#7875;n &#183; Q/E xoay &#183; Cu&#7897;n &#273;&#7875; zoom</span><button id="save">L&#432;u l&#224;ng</button></div></section>
 <div id="paused" hidden>&#272;ANG T&#7840;M D&#7914;NG <small>Space &#273;&#7875; ti&#7871;p t&#7909;c</small></div>
 </div>
-<dialog id="settings"><form method="dialog"><button class="close" aria-label="&#272;&#243;ng">&#215;</button></form><div class="eyebrow">TH&#192;NH L&#192;NG &#183; 0.5.0</div><h2>Thi&#7871;t l&#7853;p</h2><label>Ch&#7845;t l&#432;&#7907;ng &#273;&#7891; h&#7885;a<select id="quality"><option value="low">Th&#7845;p</option><option value="medium">C&#226;n b&#7857;ng</option><option value="high">Cao</option></select></label><p class="settings-note" id="quality-note"></p>
+<dialog id="settings"><form method="dialog"><button class="close" aria-label="&#272;&#243;ng">&#215;</button></form><div class="eyebrow">TH&#192;NH L&#192;NG &#183; 0.5.1</div><h2>Thi&#7871;t l&#7853;p</h2><label>Ch&#7845;t l&#432;&#7907;ng &#273;&#7891; h&#7885;a<select id="quality"><option value="low">Th&#7845;p</option><option value="medium">C&#226;n b&#7857;ng</option><option value="high">Cao</option></select></label><p class="settings-note" id="quality-note"></p>
 <div class="settings-section"><h3>&#194;M THANH</h3><label class="toggle">B&#7853;t &#226;m thanh<input id="sound-enabled" type="checkbox"></label><label class="toggle">Kh&#244;ng kh&#237; l&#224;ng v&#224; ti&#7871;ng chim<input id="ambient-enabled" type="checkbox"></label><div class="slider-label"><label for="volume">&#194;m l&#432;&#7907;ng</label><output id="volume-value" for="volume"></output></div><input id="volume" type="range" min="0" max="100" step="5"><p class="settings-note" id="audio-note">&#194;m thanh t&#7893;ng h&#7907;p nh&#7865;; ch&#7881; b&#7855;t &#273;&#7847;u sau thao t&#225;c c&#7911;a b&#7841;n.</p></div><p id="settings-note" class="settings-note">Thi&#7871;t l&#7853;p &#273;&#432;&#7907;c l&#432;u tr&#234;n tr&#236;nh duy&#7879;t n&#224;y.</p>
 <details class="instructions"><summary>&#272;i&#7873;u khi&#7875;n v&#224; c&#225;ch ch&#417;i</summary><p><b>Camera:</b> WASD di chuy&#7875;n, Q/E xoay, cu&#7897;n chu&#7897;t zoom. K&#233;o chu&#7897;t ph&#7843;i &#273;&#7875; xoay; chu&#7897;t gi&#7919;a &#273;&#7875; k&#233;o b&#7843;n &#273;&#7891;.</p><p><b>X&#226;y d&#7921;ng:</b> Ch&#7885;n th&#7867;, R xoay 15&#176;, Shift+R xoay 90&#176;, Esc h&#7911;y. Nh&#7845;n c&#244;ng tr&#236;nh &#273;&#7875; n&#226;ng c&#7845;p v&#224; s&#7917;a ch&#7919;a.</p><p><b>Ph&#242;ng th&#7911;:</b> X&#226;y doanh tr&#7841;i &#273;&#7875; tuy&#7875;n l&#237;nh; th&#225;p t&#7921; b&#7855;n. D&#226;n tr&#250; &#7849;n khi b&#225;o &#273;&#7897;ng. Qu&#226;n &#273;&#7883;ch c&#243; th&#7875; ph&#225; t&#432;&#7901;ng.</p><p>Ti&#7871;n tr&#236;nh &#273;&#432;&#7907;c l&#432;u tr&#234;n tr&#236;nh duy&#7879;t gi&#7919;a c&#225;c &#273;&#7907;t t&#7845;n c&#244;ng; ch&#432;a &#273;&#7891;ng b&#7897; thi&#7871;t b&#7883;.</p></details><button id="title-return" class="wide">V&#7873; menu ch&#237;nh</button><button id="new-game" class="danger wide">B&#7855;t &#273;&#7847;u l&#224;ng m&#7899;i</button></dialog>
 
@@ -47,5 +47,5 @@
 <dialog id="failure" aria-labelledby="failure-title"><div class="eyebrow">KH&#212;NG M&#7902; &#272;&#431;&#7906;C C&#7842;NH 3D</div><h2 id="failure-title">C&#7847;n t&#7843;i l&#7841;i game.</h2><p>B&#7843;n l&#432;u g&#7847;n nh&#7845;t v&#7851;n &#273;&#432;&#7907;c gi&#7919;. Ki&#7875;m tra k&#7871;t n&#7889;i m&#7841;ng ho&#7863;c th&#7917; c&#7845;u h&#236;nh &#273;&#7891; h&#7885;a th&#7845;p.</p><p id="failure-detail"></p><button id="failure-reload" class="primary wide">T&#7843;i l&#7841;i</button><button id="failure-safe" class="wide">D&#249;ng m&#7913;c Th&#7845;p v&#224; t&#7843;i l&#7841;i</button></dialog>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js"}}</script>
 <script type="module">
-try{await import('./shell.js?v=0.5.0');}catch(error){console.error(error);document.querySelector('#loading').hidden=false;document.querySelector('#load-message').textContent='Khong tai duoc game. Hay tai lai trang. '+String(error.message||error);document.querySelector('.loading-line').style.display='none';}
+try{await import('./shell.js?v=0.5.1');}catch(error){console.error(error);document.querySelector('#loading').hidden=false;document.querySelector('#load-message').textContent='Khong tai duoc game. Hay tai lai trang. '+String(error.message||error);document.querySelector('.loading-line').style.display='none';}
 </script></body></html>

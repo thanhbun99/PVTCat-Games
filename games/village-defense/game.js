@@ -1,7 +1,7 @@
-import {PROFILES} from './preferences.js?v=0.5.0';
-import {DEF,ROADS,clamp,capacity,contains,maxHP,afford,newGame,build,placement,recruit,action,startWave,tick,saveData,loadData} from './simulation.js?v=0.5.0';
-import {createView} from './world.js?v=0.5.0';
-import {loadBlenderArt} from './blender-art.js?v=0.5.0';
+import {PROFILES} from './preferences.js?v=0.5.1';
+import {DEF,ROADS,clamp,capacity,contains,maxHP,afford,newGame,build,placement,recruit,action,startWave,tick,saveData,loadData} from './simulation.js?v=0.5.1';
+import {createView} from './world.js?v=0.5.1';
+import {loadBlenderArt} from './blender-art.js?v=0.5.1';
 const SAVE='pvtcat.thanh-lang.save.v2';
 const $=q=>document.querySelector(q);
 const PATHS={house:'M3 11 12 3 21 11M5 10v11h14V10M10 21v-7h4v7',hall:'M3 21V10h18v11M1 10l11-7 11 7M7 10v11m5-11v11m5-11v11',wood:'M7 4h10l4 14H3L7 4ZM6 18v3m6-3v3m6-3v3M7 8h10',stone:'m3 17 2-9 7-5 7 4 2 10-9 4-9-4Zm2-9 7 4 7-5m-7 5v9',farm:'M12 22V3m0 7c-5 0-7-3-7-6 5 0 7 3 7 6Zm0 5c5 0 7-3 7-6-5 0-7 3-7 6Zm0 5c-5 0-7-3-7-6 5 0 7 3 7 6Z',people:'M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 11v-4a6 6 0 0 1 12 0v4m2-16a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2',sword:'m5 21 3-3M4 13l7 7M8 16 19 3l2 1-1 4L11 19M5 3l15 18',tower:'M6 22V8H4V3h4v3h3V3h3v3h3V3h3v5h-2v14M4 22h16M10 22v-6h4v6M9 11h6',wall:'M2 21V7l2-4 2 4v14M8 21V7l2-4 2 4v14m2 0V7l2-4 2 4v14m2 0V7l2-4 2 4v14M1 11h22M1 17h22',gate:'M3 22V3h4v19M17 22V3h4v19M7 6h10M9 22V11m3 11V11m3 11V11M7 17h10'};

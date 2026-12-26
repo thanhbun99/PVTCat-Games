@@ -61,3 +61,7 @@ Tạo sáu mô hình kiến trúc theo mét bằng Blender, lưu nguồn `.blend
 Chạy Blender từ gốc game: `blender -b --factory-startup --python-exit-code 1 --python art/build_kit.py -- --game . --review /tmp/thanh-lang-art`.
 
 Workflow chỉ chạy trên nhánh đồ họa khi thay mã tạo asset. Xuất ảnh review và nguồn Blender trong artifact; GLB được ghi vào nhánh riêng sau kiểm tra dung lượng, hình học và footprint. Không tự merge hoặc phát hành Pages. Cần duyệt ảnh render và thử trên GPU thật trước khi phát hành.
+
+## 0.5.1 - architecture refinement and economy kit
+
+Continuous roof shell, overlapping ridge shingles, directional thatch fibers, distinct cottage profiles and front porch. Adds Blender lumberyard, quarry and wheat field matching the existing metric footprints. Nine GLBs, same 20 MiB total limit, lower texture resolution for minor economy props. Real Chromium/SwiftShader integration smoke test loads the game through an HTTP server and checks all nine GLBs, WebGL canvas and the first rendered settlement; uses the exact pinned Three.js 0.160.1 package without relying on CDN availability in CI. Review artifacts include the Blender render and a real browser screenshot. This is not a GPU benchmark or manual playthrough. No changes to saves, game rules, shared engine or main branch.
