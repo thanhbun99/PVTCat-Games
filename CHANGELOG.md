@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.5.9 — Mặt biển và chuyển động tàu
+
+- Bốn thành phần sóng dùng chung CPU/GPU, thân tàu bám độ cao và độ nghiêng sóng; không đổi va chạm.
+- Nhiễu nhiều lớp, bọt bờ, vệt tàu cải tiến; giữ shader màu cũ ở mức Thấp và kiểm tra shader vệt tàu khi khởi động.
+- Không thêm thư viện hoặc lượt render phản chiếu.
+
 ## Alpha 0.5.8 — Rừng và kiến trúc ven biển
 
 - Cọ lá chét, tán cây nhiều chi tiết ở Cao/Ultra; phân bố cây có khoảng cách. Vách đá xếp tầng và cây bám đá.

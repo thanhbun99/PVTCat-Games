@@ -1,13 +1,13 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.8';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.5.9';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
-  dawn:   { deep: '#176a7d', shallow: '#4bbaa9', sky: '#e8b99a', sun: '#ffcb8c', light: [-0.65, 0.42, -0.64], swell: 0.075 },
-  day:    { deep: '#104a65', shallow: '#45b9a3', sky: '#a8d1da', sun: '#fff0d5', light: [-0.48, 0.80, -0.35], swell: 0.095 },
-  sunset: { deep: '#155d73', shallow: '#48a698', sky: '#dca48a', sun: '#ffd197', light: [-0.65, 0.36, -0.62], swell: 0.075 },
-  night:  { deep: '#0d3a54', shallow: '#347d80', sky: '#6483ad', sun: '#b7d7ff', light: [-0.35, 0.72, -0.52], swell: 0.065 },
-  storm:  { deep: '#214f60', shallow: '#5d9690', sky: '#869d9e', sun: '#bccbd0', light: [-0.30, 0.80, -0.45], swell: 0.155 }
+  dawn:   { deep: '#176a7d', shallow: '#4bbaa9', sky: '#e8b99a', sun: '#ffcb8c', light: [-0.65, 0.42, -0.64], swell: 0.14 },
+  day:    { deep: '#104a65', shallow: '#45b9a3', sky: '#b5dce1', sun: '#fff0d5', light: [-0.48, 0.80, -0.35], swell: 0.17 },
+  sunset: { deep: '#155d73', shallow: '#48a698', sky: '#dca48a', sun: '#ffd197', light: [-0.65, 0.36, -0.62], swell: 0.15 },
+  night:  { deep: '#0d3a54', shallow: '#347d80', sky: '#6483ad', sun: '#b7d7ff', light: [-0.35, 0.72, -0.52], swell: 0.10 },
+  storm:  { deep: '#214f60', shallow: '#5d9690', sky: '#869d9e', sun: '#bccbd0', light: [-0.30, 0.80, -0.45], swell: 0.32 }
 };
 
 // The islands never move. Bake their radial shoreline distance once rather than
@@ -87,29 +87,36 @@ function waterDetailTexture(){
   t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=T.NoColorSpace;t.needsUpdate=true;return t;
 }
 
-const waveGLSL = /* glsl */`
-  float surfaceHeight(vec2 p, float t, float amount) {
-    return amount * (sin(dot(p, vec2(.25, .13)) + t * .85) * .62
-                  + sin(dot(p, vec2(-.18, .31)) - t * .64) * .38);
+const WAVES=Object.freeze([
+  [.25,.13,.85,.46],[-.18,.31,-.64,.29],[.52,-.17,1.34,.16],[-.42,-.57,-1.62,.09]
+]);
+export function waveHeight(x,z,t,amount){
+  let h=0;for(const [kx,kz,w,a] of WAVES)h+=Math.sin(kx*x+kz*z+w*t)*a;
+  return h*amount;
+}
+const scalar=x=>Number.isInteger(x)?x.toFixed(1):String(x);
+const waveGLSL=/* glsl */`
+  float surfaceHeight(vec2 p,float t,float amount){
+    return amount*(${WAVES.map(([x,z,w,a])=>'sin(dot(p,vec2('+scalar(x)+','+scalar(z)+'))+t*('+scalar(w)+'))*'+scalar(a)).join('+')});
+  }
+  vec2 surfaceSlope(vec2 p,float t,float amount){
+    return amount*(${WAVES.map(([x,z,w,a])=>'cos(dot(p,vec2('+scalar(x)+','+scalar(z)+'))+t*('+scalar(w)+'))*'+scalar(a)+'*vec2('+scalar(x)+','+scalar(z)+')').join('+')});
   }
 `;
-
-const vertexShader = /* glsl */`
+const vertexShader=/* glsl */`
   uniform float uTime;
   uniform float uSwell;
   varying vec3 vWorld;
   varying vec3 vWaveNormal;
   ${waveGLSL}
-  void main() {
-    vec3 world = (modelMatrix * vec4(position, 1.0)).xyz;
-    vec2 p = world.xz;
-    world.y += surfaceHeight(p, uTime, uSwell);
-    float a = cos(dot(p, vec2(.25, .13)) + uTime * .85) * .62;
-    float b = cos(dot(p, vec2(-.18, .31)) - uTime * .64) * .38;
-    vWaveNormal = normalize(vec3(-uSwell * (.25*a - .18*b), 1.0,
-                                -uSwell * (.13*a + .31*b)));
-    vWorld = world;
-    gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+  void main(){
+    vec3 world=(modelMatrix*vec4(position,1.0)).xyz;
+    vec2 p=world.xz;
+    world.y+=surfaceHeight(p,uTime,uSwell);
+    vec2 slope=surfaceSlope(p,uTime,uSwell);
+    vWaveNormal=normalize(vec3(-slope.x,1.0,-slope.y));
+    vWorld=world;
+    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.0);
   }
 `;
 
@@ -191,6 +198,76 @@ const fragmentShader = /* glsl */`
   }
 `;
 
+const refinedFragmentShader=/* glsl */`
+  uniform float uTime;
+  uniform float uSwell;
+  uniform sampler2D uShoreDistance;
+  uniform float uShoreScale;
+  uniform float uDetail;
+  uniform sampler2D uWaterDetail;
+  uniform vec3 uDeep;
+  uniform vec3 uShallow;
+  uniform vec3 uSky;
+  uniform vec3 uSun;
+  uniform vec3 uLightDirection;
+  varying vec3 vWorld;
+  varying vec3 vWaveNormal;
+  void main(){
+    vec2 p=vWorld.xz;
+    vec2 encoded=texture2D(uShoreDistance,p*uShoreScale+.5).rg;
+    float shore=dot(encoded,vec2(65280.0/65535.0,255.0/65535.0))*10.0-2.0;
+    float shallows=1.-smoothstep(.0,7.5,shore);
+    float dist=length(cameraPosition-vWorld);
+    float nearFade=1.-smoothstep(42.,105.,dist);
+    vec2 rotated=vec2(dot(p,vec2(.8,.6)),dot(p,vec2(-.6,.8)));
+    vec3 nA=texture2D(uWaterDetail,p*.073+vec2(.009,-.006)*uTime).rgb;
+    vec3 nB=texture2D(uWaterDetail,rotated*.137+vec2(-.013,.008)*uTime).rgb;
+    vec3 nC=texture2D(uWaterDetail,p*.31+vec2(.017,.011)*uTime).rgb;
+    float mottling=nA.r*.62+nB.r*.38;
+    vec3 water=mix(uDeep,uShallow,pow(shallows,.78)*.91);
+    water*=.91+.18*mottling;
+    float seabed=smoothstep(.48,.78,nA.g*.65+nB.r*.35)*smoothstep(.45,1.9,shore)*(1.-smoothstep(3.,7.,shore));
+    water=mix(water,water*vec3(.58,.78,.70),seabed*.43);
+    float r1=dot(p,vec2(1.05,.72))+uTime*1.25;
+    float r2=dot(p,vec2(-.84,1.48))-uTime*.92;
+    float c1=cos(r1+nA.r*2.8),c2=cos(r2+nB.r*3.1);
+    vec3 ripple=vec3(.066*c1+.036*c2,0.,.042*c1+.069*c2);
+    ripple+=vec3(nB.g-.5,0.,nA.g-.5)*.24;
+    float fine=1.-smoothstep(.13,.55,max(length(dFdx(p*.31)),length(dFdy(p*.31))));
+    ripple+=vec3(nC.g-.5,0.,nC.b-.5)*.17*nearFade*fine*uDetail;
+    vec3 normal=normalize(vWaveNormal+ripple);
+    vec3 viewDir=normalize(cameraPosition-vWorld);
+    float facing=max(dot(normal,viewDir),0.);
+    float fresnel=.025+.975*pow(1.-facing,5.);
+    water=mix(water,uSky,.035+fresnel*.49);
+    vec3 halfway=normalize(normalize(uLightDirection)+viewDir);
+    float ndh=max(dot(normal,halfway),0.);
+    float glitter=pow(ndh,180.)*smoothstep(.39,.73,nC.r*.6+nB.g*.4);
+    water+=uSun*(pow(ndh,36.)*.035+glitter*.72*nearFade);
+    // Broken light patterns in shallow water; avoid a continuous white network.
+    float caustic=(1.-smoothstep(.035,.10,abs(nA.g-nB.g*.83-.085)))*smoothstep(.24,.73,nC.r);
+    water+=vec3(.065,.13,.10)*caustic*shallows*nearFade;
+    // Outward travelling bands with spatially variable timing, soft edges
+    // and independent breakup at two scales.
+    float phase=shore*3.8-uTime*1.9+nA.r*4.4+nB.r*1.9;
+    float band=pow(.5+.5*cos(phase),8.);
+    float breakup=smoothstep(.33,.69,nA.r*.48+nB.g*.34+nC.r*.18);
+    float edge=.19+.18*sin(uTime*1.42+nA.r*6.28)+.19*(nB.g-.5);
+    float shoreFoam=(1.-smoothstep(.045,.36,abs(shore-edge)))*smoothstep(-.32,.08,shore);
+    shoreFoam*=.52+.48*breakup;
+    float surf=band*breakup*smoothstep(.28,.65,shore)*(1.-smoothstep(1.4,3.8,shore))*.53;
+    float peak=smoothstep(.60,.91,vWorld.y/max(uSwell,.001));
+    float whitecap=peak*smoothstep(.53,.79,nA.g*.45+nB.r*.55)*nearFade*.24;
+    float foam=clamp(shoreFoam*.86+surf+whitecap,0.,.88);
+    water=mix(water,mix(uSky,vec3(.80,.91,.85),.78),foam);
+    float fog=smoothstep(95.,190.,dist);
+    water=mix(water,uSky,fog*.78);
+    gl_FragColor=vec4(water,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 const wakeVertexShader = /* glsl */`
   uniform float uTime;
   uniform float uSwell;
@@ -226,6 +303,31 @@ const wakeFragmentShader = /* glsl */`
   }
 `;
 
+const refinedWakeFragment=/* glsl */`
+  uniform float uTime;
+  uniform float uStrength;
+  uniform vec3 uFoam;
+  uniform sampler2D uWaterDetail;
+  varying vec2 vUV;
+  void main(){
+    float age=vUV.y,x=abs(vUV.x-.5);
+    vec3 a=texture2D(uWaterDetail,vec2(vUV.x*1.35,age*1.65-uTime*.12)).rgb;
+    vec3 b=texture2D(uWaterDetail,vec2(vUV.x*3.7+.23,age*4.2-uTime*.18)).rgb;
+    float edge=.052+age*.40+(a.r-.5)*.035;
+    float width=.021+age*.042;
+    float vWake=1.-smoothstep(width*.18,width,abs(x-edge));
+    float inner=(1.-smoothstep(.012,.036,abs(x-edge*.64)))*.32;
+    float bubbles=smoothstep(.24,.72,a.g*.52+b.r*.48);
+    float center=(1.-smoothstep(.015,.14+age*.04,x))*.42;
+    float churn=smoothstep(.35,.68,a.r*.55+b.g*.45);
+    float fade=(1.-smoothstep(.15,1.,age))*smoothstep(0.,.045,age);
+    float alpha=(vWake*.90+inner+center*churn)*(.32+.68*bubbles)*fade*uStrength;
+    gl_FragColor=vec4(uFoam,clamp(alpha,0.,.82));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 /** A single ocean surface and a separate, level wake; no render targets. */
 export function createOcean(scene) {
   const day = WATER_PALETTES.day;
@@ -250,7 +352,7 @@ export function createOcean(scene) {
     p.needsUpdate=true;geo.computeBoundingSphere();return geo;
   }
   const surface = new T.Mesh(surfaceGeometry(128), new T.ShaderMaterial({
-    uniforms, vertexShader, fragmentShader
+    uniforms, vertexShader, fragmentShader:refinedFragmentShader
   }));
   surface.name='Ocean';
   surface.frustumCulled=false;
@@ -259,8 +361,8 @@ export function createOcean(scene) {
   const foamColor={value:new T.Color('#cce8df')};
   const wakeGeometry=new T.PlaneGeometry(6.8,12,4,16).rotateX(-Math.PI/2);
   function makeWake(){
-    const wakeUniforms={uTime:uniforms.uTime,uSwell:uniforms.uSwell,uStrength:{value:0},uFoam:foamColor};
-    const wake=new T.Mesh(wakeGeometry,new T.ShaderMaterial({uniforms:wakeUniforms,vertexShader:wakeVertexShader,fragmentShader:wakeFragmentShader,transparent:true,depthWrite:false}));
+    const wakeUniforms={uTime:uniforms.uTime,uSwell:uniforms.uSwell,uStrength:{value:0},uFoam:foamColor,uWaterDetail:uniforms.uWaterDetail};
+    const wake=new T.Mesh(wakeGeometry,new T.ShaderMaterial({uniforms:wakeUniforms,vertexShader:wakeVertexShader,fragmentShader:refinedWakeFragment,transparent:true,depthWrite:false}));
     wake.name='Level ship wake';wake.renderOrder=2;wake.frustumCulled=false;wake.visible=false;scene.add(wake);
     return {wake,strength:wakeUniforms.uStrength};
   }
@@ -279,6 +381,17 @@ export function createOcean(scene) {
       }`,transparent:true,depthWrite:false});
   const contacts=Array.from({length:1+ENEMY_SPAWNS.length},()=>{const m=new T.Mesh(contactGeo,contactMat);m.visible=false;m.renderOrder=1;scene.add(m);return m;});
   let quality='medium';
+  // Reuse the same surface sampler for the visual hull only; navigation stays flat.
+  function alignShip(ship,time){
+    const visual=ship?.userData?.visual;if(!visual)return;
+    const {x,z}=ship.position,heading=ship.rotation.y,dx=Math.sin(heading),dz=Math.cos(heading),amount=uniforms.uSwell.value;
+    const h=(a,b)=>waveHeight(a,b,time,amount);
+    const front=h(x+dx*2.05,z+dz*2.05),back=h(x-dx*2.05,z-dz*2.05);
+    const right=h(x+dz*.82,z-dx*.82),left=h(x-dz*.82,z+dx*.82);
+    visual.position.y=h(x,z)*.65+(front+back+right+left)*.0875+visual.position.y*.20;
+    visual.rotation.x=-Math.atan2(front-back,4.1)+visual.rotation.x*.25;
+    visual.rotation.z=Math.atan2(right-left,1.64)+visual.rotation.z*.65;
+  }
   function moveWake(slot,ship,speed,dt,enabled=true){
     const target=enabled&&ship&&ship.visible!==false?Math.min(1,Math.abs(speed)/7):0;
     slot.strength.value=enabled?T.MathUtils.lerp(slot.strength.value,target,1-Math.exp(-dt*5)):0;
@@ -290,6 +403,12 @@ export function createOcean(scene) {
   }
 
   return {
+    alignShip,
+    probeShaders(draw){
+      const meshes=[playerWake.wake,contacts[0]],previous=meshes.map(m=>m.visible);
+      try{playerWake.wake.visible=true;contacts[0].visible=quality!=='low';draw();}
+      finally{meshes.forEach((m,i)=>m.visible=previous[i]);}
+    },
     update(dt,time,player,speed=0,enemies=[]) {
       uniforms.uTime.value=time;
       moveWake(playerWake,player,speed,dt);
@@ -299,6 +418,9 @@ export function createOcean(scene) {
     setQuality(level) {
       if (quality===level) return;
       quality=level;
+      surface.material.fragmentShader=level==='low'?fragmentShader:refinedFragmentShader;
+      surface.material.needsUpdate=true;
+      for(const slot of [playerWake,...enemyWakes]){slot.wake.material.fragmentShader=level==='low'?wakeFragmentShader:refinedWakeFragment;slot.wake.material.needsUpdate=true;}
       uniforms.uDetail.value=level==='ultra'?1.1:level==='high'?1:level==='medium'?.65:0;
       const previous=surface.geometry;
       surface.geometry=surfaceGeometry(level==='ultra'?256:level==='high'?192:level==='low'?64:128);

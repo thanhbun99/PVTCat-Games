@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.8';
-import { createUI } from './ui.js?v=0.5.8';
-import { createWorld } from './world.js?v=0.5.8';
-import { createShip, animateShip, setShipQuality } from './ships.js?v=0.5.8';
-import { createOcean } from './ocean.js?v=0.5.8';
-import { createWeather } from './weather.js?v=0.5.8';
-import { createCombat } from './combat.js?v=0.5.8';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.5.9';
+import { createUI } from './ui.js?v=0.5.9';
+import { createWorld } from './world.js?v=0.5.9';
+import { createShip, animateShip, setShipQuality } from './ships.js?v=0.5.9';
+import { createOcean } from './ocean.js?v=0.5.9';
+import { createWeather } from './weather.js?v=0.5.9';
+import { createCombat } from './combat.js?v=0.5.9';
 import { createControls } from './controls.js';
 import { createAudio } from './audio.js';
-import { createMinimap } from './minimap.js?v=0.5.8';
+import { createMinimap } from './minimap.js?v=0.5.9';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -287,6 +287,7 @@ export async function bootGame() {
       enemy.ship.rotation.y = enemy.heading;
       enemy.ship.userData.farCloth=distance>55;
       animateShip(enemy.ship, time + enemy.x, enemy.speed, weather.roughness, 0);
+      ocean.alignShip(enemy.ship,time);
     }
   }
   function simulate(dt) {
@@ -298,6 +299,7 @@ export async function bootGame() {
     if (!tryMove(player, heading, speed * dt, PLAYER_RADIUS)) speed *= .6;
     player.rotation.y = heading;
     animateShip(player, time, speed, weather.roughness, steer);
+    ocean.alignShip(player,time);
     cooldown -= dt;
     if (controls.isDown('fire') && cooldown <= 0) { combat.fire(player, heading); cooldown = .38; }
     for (const t of treasures) {
@@ -318,6 +320,7 @@ export async function bootGame() {
     if (mode === 'menu') {
       player.position.set(0, 0, 0); player.rotation.y = -.75 + (reduceMotion ? 0 : Math.sin(time * .10) * .14);
       animateShip(player, reduceMotion ? 0 : time, 0, weather.roughness, 0);
+      ocean.alignShip(player,time);
       const portrait = innerWidth < 650;
       cameraTarget.set(portrait ? -1 : -5.3, .3, -.5);
       cameraPosition.set(portrait ? 18 : 19, portrait ? 26 : 20.5, 28);
@@ -405,7 +408,7 @@ export async function bootGame() {
   function tryQuality(level){
     settings.quality=level;shaderFailure=false;shaderErrorText='';
     applyQuality();updateShadowCenter();
-    renderer.compile(scene,camera);renderer.render(scene,camera);
+    ocean.probeShaders(()=>{renderer.compile(scene,camera);renderer.render(scene,camera);});
     if(shaderFailure)throw new Error(shaderErrorText||'Không biên dịch được shader WebGL.');
     if(renderer.getContext().isContextLost())throw new Error('WebGL context lost');
   }
