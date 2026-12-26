@@ -4,35 +4,35 @@
   "models": [
     {
       "file": "house-a.glb",
-      "bytes": 2981808,
-      "triangles": 22920,
-      "sha256": "998e24249e51a30477e0b802487c9028189411348be8f3b8114da51e469c613e",
+      "bytes": 3038108,
+      "triangles": 23836,
+      "sha256": "e979190a9a6234561e233621c93d712e1d7889471a7e4c421d18ccd28ea62977",
       "footprint": [
         6,
         8
       ],
-      "height": 5.934,
+      "height": 5.921,
       "type": "house",
       "variant": "a"
     },
     {
       "file": "house-b.glb",
-      "bytes": 2934356,
-      "triangles": 22920,
-      "sha256": "3b444394229236971650218d5ccf44eaf1d7c4008945d0ef67d48c84eb46a5ec",
+      "bytes": 3002364,
+      "triangles": 25164,
+      "sha256": "8d0994eb3b2799b1cf292938c9d41f77f75d1fc93162f63f650088bda06e58ef",
       "footprint": [
         6,
         8
       ],
-      "height": 5.908,
+      "height": 5.928,
       "type": "house",
       "variant": "b"
     },
     {
       "file": "hall-a.glb",
-      "bytes": 3181180,
-      "triangles": 26268,
-      "sha256": "b9dacb30ca2391229c0b26ca4b0ff036addfd15985145fbc22fda51be1b0bd12",
+      "bytes": 3370156,
+      "triangles": 30240,
+      "sha256": "eae9ec690f0e166c7b223036ac3ea40e47d093aec57121b0e56808587878a7f0",
       "footprint": [
         9,
         11
@@ -43,27 +43,27 @@
     },
     {
       "file": "barracks-a.glb",
-      "bytes": 3074068,
-      "triangles": 24756,
-      "sha256": "f42bd5488d86143e58a15f022a8aee6c364ccfa9c7546d11afe02838542c94a6",
+      "bytes": 3134536,
+      "triangles": 26892,
+      "sha256": "24952d9cae40420c8e3dcdab82970cb98b9c9750846e5477d8966f36cace56db",
       "footprint": [
         8,
         10
       ],
-      "height": 6.304,
+      "height": 5.928,
       "type": "barracks",
       "variant": "a"
     },
     {
       "file": "tower-a.glb",
-      "bytes": 2348040,
-      "triangles": 14376,
-      "sha256": "34298d3713cf46556935695938ee72c53547d14808e667a0e1becad569c73fff",
+      "bytes": 2385932,
+      "triangles": 16188,
+      "sha256": "b63fbfb68a7ea7b3234dfbb7c17ddd8f6fcd86e31956b36770f2658b106b58ca",
       "footprint": [
         4.5,
         4.5
       ],
-      "height": 8.185,
+      "height": 8.261,
       "type": "tower",
       "variant": "a"
     },
@@ -78,6 +78,45 @@
       ],
       "height": 2.939,
       "type": "wall",
+      "variant": "a"
+    },
+    {
+      "file": "lumber-a.glb",
+      "bytes": 1437112,
+      "triangles": 11540,
+      "sha256": "20c11c1103d44b8d01eb07e2553b6ca6df47ce0342b1ab2a92eee4e258f22e95",
+      "footprint": [
+        7,
+        8
+      ],
+      "height": 3.832,
+      "type": "lumber",
+      "variant": "a"
+    },
+    {
+      "file": "quarry-a.glb",
+      "bytes": 1627260,
+      "triangles": 15120,
+      "sha256": "f629eb06c879504fe66e4e389284ee6c69d328f39b033bcc8bebcd1ce0146367",
+      "footprint": [
+        8,
+        8
+      ],
+      "height": 3.651,
+      "type": "quarry",
+      "variant": "a"
+    },
+    {
+      "file": "farm-a.glb",
+      "bytes": 1713876,
+      "triangles": 15048,
+      "sha256": "78682cb93fd0bd9353b587c3e6a2d276262a7302769fea445fb208f4d2e4faca",
+      "footprint": [
+        10,
+        13
+      ],
+      "height": 1.179,
+      "type": "farm",
       "variant": "a"
     }
   ]
