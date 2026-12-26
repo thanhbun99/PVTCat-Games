@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "generator": "Blender 4.0.2",
+  "models": [
+    {
+      "file": "civil.glb",
+      "kind": "civil",
+      "bytes": 157520,
+      "triangles": 2824,
+      "sha256": "ecc9aa7e475902e0a778bbea04101afc54ab759825657659644ddc2ec705ad78",
+      "rigged": true
+    },
+    {
+      "file": "guard.glb",
+      "kind": "guard",
+      "bytes": 173748,
+      "triangles": 3106,
+      "sha256": "df2bb2ca7898fe54ffec3d413ef20a47071c162449b3bd3982197c7b83bf5169",
+      "rigged": true
+    },
+    {
+      "file": "enemy.glb",
+      "kind": "enemy",
+      "bytes": 173748,
+      "triangles": 3106,
+      "sha256": "099cfe0702bfdb15aab90381e160e1f0fcddcac86a4a312121ed9f8d996429cc",
+      "rigged": true
+    },
+    {
+      "file": "oak.glb",
+      "kind": "oak",
+      "bytes": 272620,
+      "triangles": 3034,
+      "sha256": "92c95dc10c8dac8bcb91dcf2e8589b9ded26b80848121637b82b54ffbfc2e516",
+      "rigged": false
+    },
+    {
+      "file": "pine.glb",
+      "kind": "pine",
+      "bytes": 343372,
+      "triangles": 3758,
+      "sha256": "cafbec569bb92e41e413c16ed35b7dd1fa5074e3bcabb30706b1157ba2193dd0",
+      "rigged": false
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "models": 14,
+  "rigged": 3,
+  "people": 14,
+  "trees": 8,
+  "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "viewport": [
+    1366,
+    900
+  ],
+  "quality": "medium",
+  "renderer": "software smoke test; not a GPU benchmark"
+}
