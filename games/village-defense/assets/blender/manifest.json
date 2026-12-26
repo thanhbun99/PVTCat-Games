@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "generator": "Blender 4.0.2",
+  "models": [
+    {
+      "file": "house-a.glb",
+      "bytes": 2981808,
+      "triangles": 22920,
+      "sha256": "998e24249e51a30477e0b802487c9028189411348be8f3b8114da51e469c613e",
+      "footprint": [
+        6,
+        8
+      ],
+      "height": 5.934,
+      "type": "house",
+      "variant": "a"
+    },
+    {
+      "file": "house-b.glb",
+      "bytes": 2934356,
+      "triangles": 22920,
+      "sha256": "3b444394229236971650218d5ccf44eaf1d7c4008945d0ef67d48c84eb46a5ec",
+      "footprint": [
+        6,
+        8
+      ],
+      "height": 5.908,
+      "type": "house",
+      "variant": "b"
+    },
+    {
+      "file": "hall-a.glb",
+      "bytes": 3181180,
+      "triangles": 26268,
+      "sha256": "b9dacb30ca2391229c0b26ca4b0ff036addfd15985145fbc22fda51be1b0bd12",
+      "footprint": [
+        9,
+        11
+      ],
+      "height": 8.09,
+      "type": "hall",
+      "variant": "a"
+    },
+    {
+      "file": "barracks-a.glb",
+      "bytes": 3074068,
+      "triangles": 24756,
+      "sha256": "f42bd5488d86143e58a15f022a8aee6c364ccfa9c7546d11afe02838542c94a6",
+      "footprint": [
+        8,
+        10
+      ],
+      "height": 6.304,
+      "type": "barracks",
+      "variant": "a"
+    },
+    {
+      "file": "tower-a.glb",
+      "bytes": 2348040,
+      "triangles": 14376,
+      "sha256": "34298d3713cf46556935695938ee72c53547d14808e667a0e1becad569c73fff",
+      "footprint": [
+        4.5,
+        4.5
+      ],
+      "height": 8.185,
+      "type": "tower",
+      "variant": "a"
+    },
+    {
+      "file": "wall-a.glb",
+      "bytes": 799836,
+      "triangles": 3172,
+      "sha256": "835335e680e12abdf5fba513fb121f44847f379978af5f4147d92014f1cd36eb",
+      "footprint": [
+        4,
+        0.65
+      ],
+      "height": 2.939,
+      "type": "wall",
+      "variant": "a"
+    }
+  ]
+}
