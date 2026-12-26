@@ -1,5 +1,10 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.1 — Dynamic Ship Wake
+
+- Thay mặt phẳng vệt tàu cố định bằng ribbon lưu lịch sử vị trí, tốc độ và tuổi bọt; vệt cũ không xoay theo tàu, tan dần khi dừng.
+- Vệt bọt mở rộng, nhiễu theo tọa độ thế giới, bám sóng, mờ sát bờ; giới hạn bộ đệm, xóa khi bắt đầu lại. Giữ nguyên mặt biển, tàu và gameplay.
+
 ## Alpha 0.6.0 — Cinematic Lighting & Weather
 
 - Cân bằng ánh sáng mưa giông/ban đêm, mây shader nhiều lớp, sương đồng bộ biển, chuyển thời tiết mượt, mưa phân lớp.

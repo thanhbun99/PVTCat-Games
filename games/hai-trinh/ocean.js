@@ -1,5 +1,6 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.0';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.1';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.1';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -282,54 +283,51 @@ const wakeVertexShader = /* glsl */`
   }
 `;
 
-const wakeFragmentShader = /* glsl */`
-  uniform float uTime;
-  uniform float uStrength;
-  uniform vec3 uFoam;
-  varying vec2 vUV;
-  void main() {
-    float age=vUV.y,x=abs(vUV.x-.5),edge=.045+age*.40;
-    float width=.022+age*.035;
-    float vWake=1.-smoothstep(width*.32,width,abs(x-edge));
-    float second=(1.-smoothstep(.009,.032,abs(x-edge*.67)))*.35;
-    float turbulence=sin(age*77.-uTime*9.+sin(x*42.)*1.8);
-    float bubble=.28+.72*smoothstep(-.45,.8,turbulence);
-    float center=(1.-smoothstep(.008,.11,x))*.42;
-    float bow=(1.-smoothstep(.06,.21,age))*(1.-smoothstep(.12,.37,x))*.4;
-    float curls=.45+.55*pow(.5+.5*sin(age*49.-uTime*6.+x*29.),3.);
-    float alpha=(vWake*.88+second+center+bow)*bubble*curls*(1.-age)*smoothstep(0.,.035,age)*uStrength;
-    gl_FragColor=vec4(uFoam,alpha);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }
-`;
-
-const refinedWakeFragment=/* glsl */`
-  uniform float uTime;
-  uniform float uStrength;
-  uniform vec3 uFoam;
-  uniform sampler2D uWaterDetail;
-  varying vec2 vUV;
+const trailVertexShader=/* glsl */`
+  uniform float uTime,uSwell,uLift;
+  attribute float aAge,aPower;
+  varying vec2 vUV,vWaterPos;
+  varying float vAge,vPower;
+  ${waveGLSL}
   void main(){
-    float age=vUV.y,x=abs(vUV.x-.5);
-    vec3 a=texture2D(uWaterDetail,vec2(vUV.x*1.35,age*1.65-uTime*.12)).rgb;
-    vec3 b=texture2D(uWaterDetail,vec2(vUV.x*3.7+.23,age*4.2-uTime*.18)).rgb;
-    float edge=.052+age*.40+(a.r-.5)*.035;
-    float width=.021+age*.042;
-    float vWake=1.-smoothstep(width*.18,width,abs(x-edge));
-    float inner=(1.-smoothstep(.012,.036,abs(x-edge*.64)))*.32;
-    float bubbles=smoothstep(.24,.72,a.g*.52+b.r*.48);
-    float center=(1.-smoothstep(.015,.14+age*.04,x))*.42;
-    float churn=smoothstep(.35,.68,a.r*.55+b.g*.45);
-    float fade=(1.-smoothstep(.15,1.,age))*smoothstep(0.,.045,age);
-    float alpha=(vWake*.90+inner+center*churn)*(.32+.68*bubbles)*fade*uStrength;
-    gl_FragColor=vec4(uFoam,clamp(alpha,0.,.82));
+    vec3 world=(modelMatrix*vec4(position,1.0)).xyz;
+    vUV=uv;vWaterPos=world.xz;vAge=aAge;vPower=aPower;
+    world.y=surfaceHeight(world.xz,uTime,uSwell)+uLift;
+    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.0);
+  }
+`;
+const trailFragmentShader=/* glsl */`
+  uniform float uTime,uShoreScale,uDetail;
+  uniform vec3 uFoam;
+  uniform sampler2D uWaterDetail,uShoreDistance;
+  varying vec2 vUV,vWaterPos;
+  varying float vAge,vPower;
+  void main(){
+    float age=clamp(vAge/4.1,0.,1.),side=abs(vUV.x*2.-1.);
+    vec2 p=vWaterPos;
+    vec3 n=texture2D(uWaterDetail,p*.29+vec2(.031,-.018)*uTime).rgb;
+    vec3 m=texture2D(uWaterDetail,vec2(p.x*.83+p.y*.21,p.y*.83-p.x*.21)+vec2(-.043,.025)*uTime).rgb;
+    float noiseMix=n.r*.58+m.g*.42;
+    float envelope=1.-smoothstep(.65,1.,side);
+    float center=1.-smoothstep(.12,.67,side);
+    float edgePos=.48+.16*age+(n.g-.5)*.24;
+    float brokenEdge=(1.-smoothstep(.035,.22,abs(side-edgePos)))*smoothstep(.39,.73,noiseMix);
+    float churn=smoothstep(.33,.72,n.g*.44+m.r*.56);
+    float bubbles=smoothstep(.45,.77,noiseMix);
+    float young=1.-smoothstep(.05,.37,age);
+    float fade=(1.-smoothstep(.12,1.,age))*(1.-age*.35);
+    float alpha=(center*(.23+.46*young)*churn+brokenEdge*.46+bubbles*.15)*envelope*fade*pow(clamp(vPower,0.,1.),.75);
+    vec2 rg=texture2D(uShoreDistance,p*uShoreScale+.5).rg;
+    float shore=dot(rg,vec2(65280./65535.,255./65535.))*10.-2.;
+    alpha*=smoothstep(-.10,.48,shore);
+    alpha*=mix(.78,1.,clamp(uDetail,0.,1.));
+    gl_FragColor=vec4(uFoam,clamp(alpha,0.,.70));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
 
-/** A single ocean surface and a separate, level wake; no render targets. */
+/** One ocean surface and bounded wake ribbons; no render targets. */
 export function createOcean(scene) {
   const day = WATER_PALETTES.day;
   const uniforms = {
@@ -361,12 +359,26 @@ export function createOcean(scene) {
   scene.add(surface);
 
   const foamColor={value:new T.Color('#cce8df')};
-  const wakeGeometry=new T.PlaneGeometry(6.8,12,4,16).rotateX(-Math.PI/2);
+  const trailDetail={value:.65},trailLift={value:.045};
+  const trailMaterial=new T.ShaderMaterial({
+    uniforms:{uTime:uniforms.uTime,uSwell:uniforms.uSwell,uFoam:foamColor,uWaterDetail:uniforms.uWaterDetail,
+      uShoreDistance:uniforms.uShoreDistance,uShoreScale:uniforms.uShoreScale,uDetail:trailDetail,uLift:trailLift},
+    vertexShader:trailVertexShader,fragmentShader:trailFragmentShader,transparent:true,depthWrite:false,side:T.DoubleSide
+  });
   function makeWake(){
-    const wakeUniforms={uTime:uniforms.uTime,uSwell:uniforms.uSwell,uStrength:{value:0},uFoam:foamColor,uWaterDetail:uniforms.uWaterDetail};
-    const wake=new T.Mesh(wakeGeometry,new T.ShaderMaterial({uniforms:wakeUniforms,vertexShader:wakeVertexShader,fragmentShader:refinedWakeFragment,transparent:true,depthWrite:false}));
-    wake.name='Level ship wake';wake.renderOrder=2;wake.frustumCulled=false;wake.visible=false;scene.add(wake);
-    return {wake,strength:wakeUniforms.uStrength};
+    const n=WAKE_ROWS*WAKE_COLS,geometry=new T.BufferGeometry(),history=createWakeHistory();
+    const positions=new Float32Array(n*3),uv=new Float32Array(n*2),ages=new Float32Array(n),powers=new Float32Array(n);
+    const indices=new Uint16Array((WAKE_ROWS-1)*(WAKE_COLS-1)*6);
+    for(const [name,array,size] of [['position',positions,3],['uv',uv,2],['aAge',ages,1],['aPower',powers,1]]){
+      geometry.setAttribute(name,new T.BufferAttribute(array,size).setUsage(T.DynamicDrawUsage));
+    }
+    geometry.setIndex(new T.BufferAttribute(indices,1).setUsage(T.DynamicDrawUsage));geometry.setDrawRange(0,0);
+    const wake=new T.Mesh(geometry,trailMaterial);wake.name='World-space foam ribbon';wake.renderOrder=2;wake.frustumCulled=false;wake.visible=false;scene.add(wake);
+    function refresh(){
+      const count=history.write(positions,uv,ages,powers,indices);geometry.setDrawRange(0,count);wake.visible=count>0;
+      if(count){for(const attr of Object.values(geometry.attributes))attr.needsUpdate=true;geometry.index.needsUpdate=true;}
+    }
+    return {wake,history,refresh,reset(){history.reset();geometry.setDrawRange(0,0);wake.visible=false;}};
   }
   const playerWake=makeWake(),enemyWakes=Array.from({length:ENEMY_SPAWNS.length},makeWake);
   // Soft contact shadow and hull-side foam keep vessels anchored to the water.
@@ -402,21 +414,19 @@ export function createOcean(scene) {
     visual.rotation.z=Math.atan2(right-left,1.64)+visual.rotation.z*.65;
   }
   function moveWake(slot,ship,speed,dt,enabled=true){
-    const target=enabled&&ship&&ship.visible!==false?Math.min(1,Math.abs(speed)/7):0;
-    slot.strength.value=enabled?T.MathUtils.lerp(slot.strength.value,target,1-Math.exp(-dt*5)):0;
-    slot.wake.visible=slot.strength.value>.008;
-    if(ship){
-      const heading=ship.rotation.y+(speed<0?Math.PI:0);
-      slot.wake.rotation.y=heading;slot.wake.position.set(ship.position.x-Math.sin(heading)*7.5,0,ship.position.z-Math.cos(heading)*7.5);
-    }
+    const active=enabled&&!!ship&&ship.visible!==false;
+    slot.history.update(dt,ship?.position.x??0,ship?.position.z??0,ship?.rotation.y??0,speed,active);
+    slot.refresh();
   }
 
   return {
     alignShip,
+    resetWakes(){for(const slot of [playerWake,...enemyWakes])slot.reset();},
     probeShaders(draw){
       const meshes=[playerWake.wake,contacts[0]],previous=meshes.map(m=>m.visible);
-      try{playerWake.wake.visible=true;contacts[0].visible=quality!=='low';draw();}
-      finally{meshes.forEach((m,i)=>m.visible=previous[i]);}
+      const geo=playerWake.wake.geometry,range=geo.drawRange.count;
+      try{playerWake.wake.visible=true;geo.setDrawRange(0,6);contacts[0].visible=quality!=='low';draw();}
+      finally{geo.setDrawRange(0,range);meshes.forEach((m,i)=>m.visible=previous[i]);}
     },
     update(dt,time,player,speed=0,enemies=[]) {
       uniforms.uTime.value=time;advanceWater(dt);
@@ -430,7 +440,9 @@ export function createOcean(scene) {
       quality=level;
       surface.material.fragmentShader=level==='low'?fragmentShader:refinedFragmentShader;
       surface.material.needsUpdate=true;
-      for(const slot of [playerWake,...enemyWakes]){slot.wake.material.fragmentShader=level==='low'?wakeFragmentShader:refinedWakeFragment;slot.wake.material.needsUpdate=true;}
+      trailDetail.value=level==='low'?0:level==='medium'?.65:1;
+      trailLift.value=level==='low'?.095:.045;
+      if(level==='low')for(const slot of enemyWakes)slot.reset();
       uniforms.uDetail.value=level==='ultra'?1.1:level==='high'?1:level==='medium'?.65:0;
       const previous=surface.geometry;
       surface.geometry=surfaceGeometry(level==='ultra'?256:level==='high'?192:level==='low'?64:128);

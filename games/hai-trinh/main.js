@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.0';
-import { createUI } from './ui.js?v=0.6.0';
-import { createWorld } from './world.js?v=0.6.0';
-import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.0';
-import { createOcean } from './ocean.js?v=0.6.0';
-import { createWeather } from './weather.js?v=0.6.0';
-import { createCombat } from './combat.js?v=0.6.0';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.1';
+import { createUI } from './ui.js?v=0.6.1';
+import { createWorld } from './world.js?v=0.6.1';
+import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.1';
+import { createOcean } from './ocean.js?v=0.6.1';
+import { createWeather } from './weather.js?v=0.6.1';
+import { createCombat } from './combat.js?v=0.6.1';
 import { createControls } from './controls.js';
-import { createAudio } from './audio.js?v=0.6.0';
-import { createMinimap } from './minimap.js?v=0.6.0';
+import { createAudio } from './audio.js?v=0.6.1';
+import { createMinimap } from './minimap.js?v=0.6.1';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -155,7 +155,7 @@ export async function bootGame() {
   }
   function clearRound() {
     score = 0; hp = 100; points = 0; speed = 0; cooldown = 0; simTime = 0; damageFlash = 0;
-    heading = Math.PI; rng = seededRandom(94721); combat.clear(); controls.clear();
+    heading = Math.PI; rng = seededRandom(94721); combat.clear(); controls.clear(); ocean.resetWakes();
     player.position.set(0, 0, 0); player.rotation.set(0, heading, 0); player.visible = true;
     for (const enemy of enemies) {
       enemy.hp = 3; enemy.cooldown = 2 + rng(); enemy.sinking = 0; enemy.speed = 0;
