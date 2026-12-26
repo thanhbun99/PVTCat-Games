@@ -31,3 +31,6 @@ export function placementReason(o,objects,trees,resources){if(!TYPES[o.type]||o.
 export function initialState(){return {version:2,resources:[500,300],built:[]};}
 export function validateSave(raw,trees=[]){if(!raw||raw.version!==2||!Array.isArray(raw.resources)||raw.resources.length!==2||raw.resources.some(v=>!Number.isFinite(v)||v<0||v>100000)||!Array.isArray(raw.built)||raw.built.length>LIMIT-START.length)throw Error('Invalid save');const s=initialState(),all=START.slice();for(const b of raw.built){if(!b||!Number.isInteger(b.v)||b.v<0||b.v>3||placementReason(b,all,trees,[Infinity,Infinity]))throw Error('Invalid building');const o={type:b.type,x:b.x,z:b.z,a:b.a,v:b.v};s.built.push(o);all.push(o);}const spent=s.built.reduce((a,b)=>a.map((v,i)=>v+TYPES[b.type].cost[i]),[0,0]);if(spent[0]>500||spent[1]>300||raw.resources.some((v,i)=>v!==[500,300][i]-spent[i]))throw Error('Invalid budget');s.resources=raw.resources.slice();return s;}
 export function random(seed=731){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+
+// RAF timestamps can precede work completed during a long initialization frame.
+export function frameDelta(now,previous){return Math.min(.05,Math.max(0,(now-previous)/1000));}
