@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.8';
+import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.9';
 
 // Every island uses the same coastline as the water shader and navigation code.
 // Small props are collected into instanced batches, instead of hundreds of draws.

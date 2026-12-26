@@ -1,6 +1,6 @@
 # PVTCat Games
 
-## Hải Trình — Alpha 0.6.8
+## Hải Trình — Alpha 0.6.9
 
 Game hải trình 3D bằng tiếng Việt: lái tàu qua quần đảo, thu thập 16 kho báu và chiến đấu với 8 tàu hải tặc. Chế độ **Khám phá** cho phép đi dạo và thu thập kho báu mà không có tàu địch.
 
@@ -22,6 +22,8 @@ Game hải trình 3D bằng tiếng Việt: lái tàu qua quần đảo, thu th�
 Thiết bị cảm ứng có nút tiến/lùi/rẽ và bắn; hỗ trợ giữ nhiều nút cùng lúc. Hải đồ: tàu của bạn màu trắng, kho báu vàng, hải tặc đỏ. Độ bền tàu ban đầu 100%; mỗi đạn địch gây 10 sát thương; mỗi tàu địch chịu 3 phát bắn. Kho báu +100 điểm, đánh chìm tàu +150 điểm. Thu đủ 16 kho báu sẽ hoàn thành chế độ Ra khơi.
 
 ### Phiên bản hiện tại
+
+- 0.6.9: thu hẹp gợn nước và bọt quanh thân, giảm bóng nước loang rộng, sóng mạn ôm sát đường nước và mở nhẹ về phía đuôi. Giữ nguyên vệt chữ V lịch sử, bọt đuôi, mặt biển và hiệu ứng sát thương 0.6.8.
 
 - 0.6.8: hiệu ứng trúng đạn nhiều lớp (chớp, mảnh gỗ, tia lửa và khói mềm), lửa/khói khi tàu hư hỏng, nổ và chìm tàu địch với bọt nước. Bộ đệm hạt hữu hạn, thêm một lô sprite mềm dùng texture 64² tự tạo; không đổi sát thương, đạn, điểm hoặc luật chơi.
 

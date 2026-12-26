@@ -1,6 +1,6 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.8';
-import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.8';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.9';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.9';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -332,13 +332,13 @@ const contactFragmentShader=/* glsl */`
     float hullWidth=.79*(1.-.86*smoothstep(.65,2.38,z))*(1.-.70*smoothstep(1.05,2.26,-z));
     float hullLength=(1.-smoothstep(2.07,2.54,abs(z)));
     float delta=x-hullWidth;
-    float softShade=(1.-smoothstep(-.17,.48,delta))*hullLength*.19;
+    float softShade=(1.-smoothstep(-.14,.30,delta))*hullLength*.14;
     // Gentle wash follows the hull instead of an unrelated ellipse.
-    float sideWash=(1.-smoothstep(.055,.54+uPower*.22,abs(delta+(n.g-.5)*.09)))*hullLength;
+    float sideWash=(1.-smoothstep(.04,.31+uPower*.13,abs(delta+(n.g-.5)*.065)))*hullLength;
     float sideFoam=sideWash*(.055+.30*uPower)*(.30+.70*lace);
     // A soft bow wave broadens around the forward waterline at speed.
-    float bowShape=length(vec2(x/1.10,(travelZ-1.42)/1.10));
-    float bow=(1.-smoothstep(.07,.38,abs(bowShape-1.+(n.r-.5)*.11)))*smoothstep(.60,1.60,travelZ);
+    float bowShape=length(vec2(x/.94,(travelZ-1.42)/1.08));
+    float bow=(1.-smoothstep(.055,.27,abs(bowShape-1.+(n.r-.5)*.085)))*smoothstep(.60,1.60,travelZ);
     float bowFoam=bow*uPower*(.10+.23*field);
     // The aft plume overlaps the newest historical wake samples, then
     // feathers out before the V opens. A common world noise prevents a seam.
@@ -350,7 +350,7 @@ const contactFragmentShader=/* glsl */`
     float churn=plume*pow(clamp(uPower,0.,1.),.65)*(.20+.32*field+.19*grains+.12*lace);
     float foam=clamp(sideFoam+bowFoam+churn,0.,.78);
     // Soft boundary and shoreline mask for both contact and foam.
-    float boundary=(1.-smoothstep(3.12,3.76,x))*(1.-smoothstep(5.65,6.14,abs(z)));
+    float boundary=(1.-smoothstep(1.95,2.38,x))*(1.-smoothstep(5.65,6.14,abs(z)));
     vec2 rg=texture2D(uShoreDistance,p*uShoreScale+.5).rg;
     float shore=dot(rg,vec2(65280./65535.,255./65535.))*10.-2.;
     float shoreMask=smoothstep(-.10,.48,shore);
@@ -358,14 +358,17 @@ const contactFragmentShader=/* glsl */`
     vec3 foamColor=mix(uFoam,vec3(.93,.98,.96),.27+.29*uPower+.14*grains);
     vec3 color=mix(vec3(.015,.06,.07),foamColor,foam/max(softShade*(1.-foam)+foam,.001));
     // Wave fronts hug the bow/midship and fan outward downstream.
-    float spread=.14*max(0.,1.10-travelZ)+.025*pow(max(0.,1.10-travelZ),2.);
+    // Keep side crests close to the hull, with a modest aft fan.
+    float downstream=max(0.,1.10-travelZ);
+    float spread=.068*downstream+.011*downstream*downstream;
     float radial=x-hullWidth-spread;
-    float waviness=.18*sin(travelZ*1.36-uTime*1.12+broad.r*3.1)+.14*(n.g-.5);
-    float phase=(radial+waviness)*6.8-uTime*1.65;
-    float mask=smoothstep(.04,.31,x-hullWidth)*(1.-smoothstep(1.35,2.70,x-hullWidth));
+    float waviness=.105*sin(travelZ*1.36-uTime*1.12+broad.r*3.1)+.085*(n.g-.5);
+    float phase=(radial+waviness)*9.4-uTime*1.65;
+    float outer=.91+.34*smoothstep(1.10,4.50,aft);
+    float mask=smoothstep(.015,.16,delta)*(1.-smoothstep(outer*.64,outer,delta));
     mask*=smoothstep(-5.65,-4.05,travelZ)*(1.-smoothstep(2.1,3.2,travelZ));
     float variation=.48+.52*field;
-    vec2 relief=rippleRelief(phase,mask*uPower*.44*boundary*shoreMask,variation);
+    vec2 relief=rippleRelief(phase,mask*uPower*.36*boundary*shoreMask,variation);
     vec4 shaded=blendRelief(color,alpha,relief,uDeep,uSky);
     // Faint white caps follow the curved side waves, with more aeration
     // near the stern and a soft fade away from the hull.
@@ -510,7 +513,7 @@ export function createOcean(scene) {
   const playerWake=makeWake(),enemyWakes=Array.from({length:ENEMY_SPAWNS.length},makeWake);
   // Replace the former contact ellipse; one shared geometry and program,
   // with independent speed uniforms per vessel. No extra draw per ship.
-  const contactGeo=new T.PlaneGeometry(7.7,12.4,16,26).rotateX(-Math.PI/2);
+  const contactGeo=new T.PlaneGeometry(4.9,12.4,12,26).rotateX(-Math.PI/2);
   const contacts=Array.from({length:1+ENEMY_SPAWNS.length},()=>{
     const material=new T.ShaderMaterial({
       uniforms:{uTime:uniforms.uTime,uSwell:uniforms.uSwell,uLift:trailLift,uFoam:foamColor,

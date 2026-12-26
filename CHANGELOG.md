@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.9 — Sóng ôm sát mạn tàu
+
+- Thu hẹp vùng tiếp xúc ngang từ 7,7 xuống 4,9 đơn vị; gờ sóng mạn tập trung trong khoảng 0,91–1,25 đơn vị ngoài đường nước, thu hẹp bọt mũi/mạn và bóng nước.
+- Giảm độ loang ngang, giữ gợn cong và bọt nhạt, nối vào vệt chữ V hiện có.
+- Không đổi shader vệt đuôi, mặt biển, chuyển động tàu hoặc sát thương.
+
 ## Alpha 0.6.8 — Hiệu ứng sát thương
 
 - Chớp trúng đạn, mảnh gỗ, tia lửa, khói mềm và nổ nhiều lớp; khói/lửa theo độ bền.
