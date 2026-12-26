@@ -1,6 +1,6 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.6';
-import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.6';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.7';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.7';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -293,6 +293,18 @@ const reliefGLSL=/* glsl */`
     float shade=mask*max(-slope,0.)*variation;
     return vec2(light,shade);
   }
+  // Pale aeration rides the same crest phase as the shaded ripple.
+  // Broad soft lobes and broken texture coverage avoid painted white rails.
+  float crestAeration(float phase,float field,float grain){
+    float crest=smoothstep(.22,.90,cos(phase));
+    float breakup=smoothstep(.20,.72,field*.58+grain*.42);
+    return crest*(.30+.70*breakup);
+  }
+  vec4 overPaleFoam(vec4 base,vec3 foam,float amount){
+    float a=clamp(amount,0.,.24);
+    float total=base.a+a*(1.-base.a);
+    return vec4((base.rgb*base.a*(1.-a)+foam*a)/max(total,.001),total);
+  }
   vec4 blendRelief(vec3 base,float alpha,vec2 relief,vec3 water,vec3 sky){
     float r=clamp(relief.x+relief.y,0.,.34);
     vec3 tint=mix(water*.64,mix(water,sky,.48),relief.x/max(relief.x+relief.y,.001));
@@ -354,7 +366,15 @@ const contactFragmentShader=/* glsl */`
     mask*=smoothstep(-5.65,-4.05,travelZ)*(1.-smoothstep(2.1,3.2,travelZ));
     float variation=.48+.52*field;
     vec2 relief=rippleRelief(phase,mask*uPower*.44*boundary*shoreMask,variation);
-    gl_FragColor=blendRelief(color,alpha,relief,uDeep,uSky);
+    vec4 shaded=blendRelief(color,alpha,relief,uDeep,uSky);
+    // Faint white caps follow the curved side waves, with more aeration
+    // near the stern and a soft fade away from the hull.
+    float crestFoam=crestAeration(phase,field,grains);
+    float sideStrength=pow(clamp(uPower,0.,1.),.85);
+    float aftBlend=.72+.28*smoothstep(-.6,2.4,aft);
+    float paleAmount=.24*crestFoam*mask*sideStrength*aftBlend*boundary*shoreMask;
+    vec3 paleFoam=mix(mix(uDeep,uSky,.36),foamColor,.78);
+    gl_FragColor=overPaleFoam(shaded,paleFoam,paleAmount);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -420,7 +440,14 @@ const trailFragmentShader=/* glsl */`
     float foamAlpha=clamp(alpha,0.,.86);
     // Vary brightness within existing foam as waves pass underneath.
     brightFoam*=1.+.10*(relief.x-relief.y);
-    gl_FragColor=blendRelief(brightFoam,foamAlpha,relief,uDeep,uSky);
+    vec4 shaded=blendRelief(brightFoam,foamAlpha,relief,uDeep,uSky);
+    // Carry a faint continuation of the side crests into the youngest
+    // shoulders of the wake. Keep the approved white stern core intact.
+    float shoulderMask=smoothstep(.43,.64,side)*(1.-smoothstep(.85,1.,side));
+    float shoulderLife=1.-smoothstep(.20,.72,age);
+    float paleAmount=.12*crestAeration(phase,field,grains)*shoulderMask*shoulderLife*ridgeLife*strength*smoothstep(-.10,.48,shore);
+    vec3 paleFoam=mix(mix(uDeep,uSky,.36),brightFoam,.78);
+    gl_FragColor=overPaleFoam(shaded,paleFoam,paleAmount);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

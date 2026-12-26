@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.7 — Bọt trắng nhẹ trên gờ sóng
+
+- Bọt nhạt đi theo cùng pha gợn sóng bên mạn, loang theo nhiễu và giảm theo tốc độ, khoảng cách và mép nước.
+- Nối tiếp nhẹ vào vai vệt chữ V, không đổi bọt đuôi chính, hình học hoặc trường sóng.
+- Tận dụng shader và texture có sẵn; không thêm draw call.
+
 ## Alpha 0.6.6 — Gợn sóng tương tác với thân tàu
 
 - Gờ sóng cong dọc mạn và lan về phía sau, có vùng sáng và tối mềm, nhiễu theo nước.
