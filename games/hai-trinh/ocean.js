@@ -1,6 +1,6 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.3';
-import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.3';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.4';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.4';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -308,28 +308,32 @@ const trailFragmentShader=/* glsl */`
     vec3 n=texture2D(uWaterDetail,p*.29+vec2(.031,-.018)*uTime).rgb;
     vec3 m=texture2D(uWaterDetail,vec2(p.x*.83+p.y*.21,p.y*.83-p.x*.21)+vec2(-.043,.025)*uTime).rgb;
     float noiseMix=n.r*.58+m.g*.42;
-    // Two bright divergent foam crests; leave mostly clear water between
-    // them. Their separation comes from the widening world-space ribbon.
-    float young=1.-smoothstep(.07,.38,age);
-    float envelope=1.-smoothstep(.88,1.,side);
-    float armCenter=.72+(n.g-.5)*.045;
-    float armDistance=abs(side-armCenter);
-    float crest=1.-smoothstep(.045,.15,armDistance);
-    float shoulder=1.-smoothstep(.10,.24,armDistance);
-    float broken=smoothstep(.22,.74,noiseMix);
-    float grain=smoothstep(.33,.72,n.g*.44+m.r*.56);
-    float arms=(crest*.84+shoulder*.24)*mix(.64,1.,broken);
-    float core=(1.-smoothstep(.04,.34,side))*(.035+.34*young)*mix(.55,1.,grain);
-    float flecks=smoothstep(.48,.83,noiseMix)*shoulder*.12;
-    float fade=1.-smoothstep(.25,1.,age);
+    // A broad turbulent wake sheet, not two continuous painted rails.
+    // Large irregular foam patches fill the wedge, with fine aeration
+    // and interrupted, softer outer shoulders.
+    vec3 broad=texture2D(uWaterDetail,p*.108+vec2(-.008,.013)*uTime).rgb;
+    float young=1.-smoothstep(.06,.42,age);
+    float envelope=1.-smoothstep(.68+(broad.g-.5)*.12,1.,side);
+    float field=smoothstep(.22,.72,broad.r*.52+n.g*.31+m.r*.17);
+    float grains=smoothstep(.32,.73,noiseMix);
+    float lace=smoothstep(.36,.76,n.g*.42+m.r*.58);
+    float inside=1.-smoothstep(.60,.97,side);
+    float fill=inside*(.16+.39*field+.19*grains);
+    float stern=young*(1.-smoothstep(.40,.92,side))*(.16+.24*lace);
+    // Outer waves are broad, intermittent highlights, not a narrow line.
+    float shoulderCenter=.64+(broad.g-.5)*.22+(n.r-.5)*.09;
+    float shoulder=1.-smoothstep(.07,.34,abs(side-shoulderCenter));
+    float crest=shoulder*(.10+.26*smoothstep(.30,.75,broad.g*.55+noiseMix*.45));
+    float flecks=inside*smoothstep(.58,.85,m.g*.58+n.r*.42)*.12;
+    float fade=(1.-smoothstep(.20,1.,age))*(1.-age*.23);
     float strength=pow(clamp(vPower,0.,1.),.52);
-    float alpha=(arms+core+flecks)*envelope*fade*strength*clamp(vCap,0.,1.);
+    float alpha=(fill+stern+crest+flecks)*envelope*fade*strength*clamp(vCap,0.,1.);
     vec2 rg=texture2D(uShoreDistance,p*uShoreScale+.5).rg;
     float shore=dot(rg,vec2(65280./65535.,255./65535.))*10.-2.;
     alpha*=smoothstep(-.10,.48,shore);
     alpha*=mix(.90,1.,clamp(uDetail,0.,1.));
-    vec3 brightFoam=mix(uFoam,vec3(.96,.99,.96),.55+.28*young);
-    gl_FragColor=vec4(brightFoam,clamp(alpha,0.,.95));
+    vec3 brightFoam=mix(uFoam,vec3(.93,.98,.96),.27+.29*young+.14*grains);
+    gl_FragColor=vec4(brightFoam,clamp(alpha,0.,.86));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

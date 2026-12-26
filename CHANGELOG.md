@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.4 — Bọt sóng chữ V tự nhiên
+
+- Bọt loang phủ bên trong chữ V, vùng nước khuấy mạnh gần đuôi, hai nhánh ngoài rộng và đứt nối tự nhiên.
+- Mép mềm, tan dần theo tuổi; giữ nguyên hình học, góc mở, lịch sử quỹ đạo và thời gian sống.
+- Tái sử dụng texture hiện có, không thêm mesh, thư viện hoặc lượt dựng hình.
+
 ## Alpha 0.6.3 — Vệt sóng chữ V
 
 - Tăng góc mở theo tốc độ và tuổi bọt, tập trung độ sáng ở hai nhánh, giảm bọt giữa.
