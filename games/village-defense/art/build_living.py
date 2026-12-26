@@ -125,7 +125,7 @@ def person(kind):
         shape('Hand',(x*.27,-.015,.84),(.042,.032,.066),'skin','forearm_'+side)
         rod('Thigh',(x*.102,0,.78),(x*.104,0,.43),.085,.057,'pants','leg_'+side)
         rod('Calf',(x*.104,0,.43),(x*.104,0,.11),.055,.043,'leather','shin_'+side)
-        shape('Boot',(x*.104,-.055,.09),(.062,.127,.072),'leather','shin_'+side')
+        shape('Boot',(x*.104,-.055,.09),(.062,.127,.072),'leather','shin_'+side)
     if kind!='civil':
         # Small round shield and one-handed sword, attached to the forearm.
         c=Vector((-.295,-.13,1.05));r=.235;n=18
