@@ -1,4 +1,4 @@
-import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.9';
+import { ISLANDS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.10';
 
 // Draw terrain once at 2x resolution; redraw moving symbols at only 10 Hz.
 export function createMinimap(canvas){

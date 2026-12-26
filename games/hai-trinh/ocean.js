@@ -1,6 +1,6 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.9';
-import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.9';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.10';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.10';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -348,7 +348,17 @@ const contactFragmentShader=/* glsl */`
     float halfWidth=.63+.30*clamp(aft-1.55,0.,2.8);
     float plume=(1.-smoothstep(.30,1.,x/max(halfWidth,.01)))*start*end;
     float churn=plume*pow(clamp(uPower,0.,1.),.65)*(.20+.32*field+.19*grains+.12*lace);
-    float foam=clamp(sideFoam+bowFoam+churn,0.,.78);
+    // Soft connecting foam along the aft quarters: continuous from
+    // the hull wash to the young V, without widening the contact mesh.
+    float bridgeT=clamp((aft-.85)/3.95,0.,1.);
+    float bridgeCenter=.84+.68*bridgeT+.09*sin(bridgeT*3.14159);
+    bridgeCenter+=(broad.g-.5)*.11+.045*sin(aft*1.8-uTime*1.4);
+    float bridgeWidth=.22+.17*bridgeT;
+    float bridgeBand=1.-smoothstep(.055,bridgeWidth,abs(x-bridgeCenter));
+    float bridgeEnds=smoothstep(.70,1.42,aft)*(1.-smoothstep(3.65,5.05,aft));
+    float bridgeGrain=.40+.60*smoothstep(.22,.74,n.g*.44+broad.r*.34+m.r*.22);
+    float bridgeFoam=.34*bridgeBand*bridgeEnds*bridgeGrain*pow(clamp(uPower,0.,1.),.78);
+    float foam=clamp(sideFoam+bowFoam+churn+bridgeFoam,0.,.78);
     // Soft boundary and shoreline mask for both contact and foam.
     float boundary=(1.-smoothstep(1.95,2.38,x))*(1.-smoothstep(5.65,6.14,abs(z)));
     vec2 rg=texture2D(uShoreDistance,p*uShoreScale+.5).rg;

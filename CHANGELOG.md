@@ -1,5 +1,10 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.10 — Nối bọt mạn và đuôi tàu
+
+- Bổ sung bọt chuyển tiếp nhẹ ở hai góc đuôi, mở dần vào vai vệt chữ V và tan mềm theo khoảng cách/tốc độ.
+- Không mở rộng vùng sóng quanh thân, không đổi mặt biển hoặc vệt chữ V, không thêm mesh, texture hay lượt render.
+
 ## Alpha 0.6.9 — Sóng ôm sát mạn tàu
 
 - Thu hẹp vùng tiếp xúc ngang từ 7,7 xuống 4,9 đơn vị; gờ sóng mạn tập trung trong khoảng 0,91–1,25 đơn vị ngoài đường nước, thu hẹp bọt mũi/mạn và bóng nước.
