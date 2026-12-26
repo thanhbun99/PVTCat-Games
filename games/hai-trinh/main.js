@@ -1,14 +1,15 @@
 import * as T from '../../shared/three.js';
-import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.11';
-import { createUI } from './ui.js?v=0.6.11';
-import { createWorld } from './world.js?v=0.6.11';
-import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.11';
-import { createOcean } from './ocean.js?v=0.6.11';
-import { createWeather } from './weather.js?v=0.6.11';
-import { createCombat } from './combat.js?v=0.6.11';
-import { createControls } from './controls.js';
-import { createAudio } from './audio.js?v=0.6.11';
-import { createMinimap } from './minimap.js?v=0.6.11';
+import { VERSION, ISLANDS, ENEMY_SPAWNS, TREASURE_SPAWNS, TREASURE_COUNT, PLAYER_RADIUS, WEATHER_LABELS, coastlineRadius, isBlocked, clamp, angleDelta, seededRandom } from './config.js?v=0.6.12';
+import { createUI } from './ui.js?v=0.6.12';
+import { createWorld } from './world.js?v=0.6.12';
+import { createShip, animateShip, setShipQuality, setShipNightLight } from './ships.js?v=0.6.12';
+import { createOcean } from './ocean.js?v=0.6.12';
+import { createWeather } from './weather.js?v=0.6.12';
+import { createCombat } from './combat.js?v=0.6.12';
+import { createControls } from './controls.js?v=0.6.12';
+import { createCameraRig, clearCamera, attachCameraInput } from './camera.js?v=0.6.12';
+import { createAudio } from './audio.js?v=0.6.12';
+import { createMinimap } from './minimap.js?v=0.6.12';
 
 const SETTINGS_KEY = 'pvtcat.hai-trinh.settings.v1';
 function readSettings() {
@@ -82,6 +83,7 @@ export async function bootGame() {
   let heading = Math.PI, speed = 0, cooldown = 0, simTime = 0, time = 0;
   let damageFlash = 0, stopped = false, requestId, rng = seededRandom();
   const cameraTarget = new T.Vector3(), cameraPosition = new T.Vector3();
+  const cameraRig=createCameraRig();let lastCameraView='menu';
   const combat = createCombat(scene, {
     blocked,
     onFire(hostile) { if (!hostile) audio.play('cannon'); },
@@ -106,7 +108,22 @@ export async function bootGame() {
     buttons: container.querySelectorAll('[data-key]'),
     onPause: togglePause,
     onMap: () => { if (mode === 'play') ui.toggleMap(); },
+    onCamera:action=>changeCamera(action),
   });
+
+  const cameraInput=attachCameraInput(renderer.domElement,cameraRig);
+  function changeCamera(action){
+    if(mode!=='play')return;
+    if(action==='cycle')cameraRig.cycle();
+    else if(action==='reset')cameraRig.reset();
+    else if(action==='in')cameraRig.magnify(.85);
+    else if(action==='out')cameraRig.magnify(1/.85);
+    else cameraRig.select(action);
+    ui.el('camera-mode').value=cameraRig.mode;
+    renderer.domElement.focus({preventScroll:true});
+  }
+  ui.el('camera-mode').addEventListener('change',e=>changeCamera(e.target.value));
+  for(const button of container.querySelectorAll('[data-camera]'))button.addEventListener('click',()=>changeCamera(button.dataset.camera));
 
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* Settings still work in memory. */ } }
   function applyPixelRatio() {
@@ -145,7 +162,7 @@ export async function bootGame() {
   function setMode(next) {
     mode = next;
     ui.showMode(mode);
-    controls.setActive(mode === 'play');
+    controls.setActive(mode === 'play');cameraInput.setActive(mode==='play');
     audio.setActive(mode === 'play' || mode === 'menu');
   }
   async function unlockAudio() {
@@ -168,7 +185,7 @@ export async function bootGame() {
     ui.stats(score, hp, points);
   }
   function start(free = false) {
-    exploring = free; clearRound(); setMode('play');
+    exploring = free; clearRound();cameraRig.select('tactical');ui.el('camera-mode').value=cameraRig.mode;setMode('play');
     ui.el('mission-text').textContent = free ? 'Tự do khám phá quần đảo và tìm kho báu' : `Tìm đủ ${TREASURE_COUNT} kho báu · Nhấn phím cách để bắn`;
     cameraTarget.set(0, .8, 0); positionCamera(true);
     void unlockAudio();
@@ -327,6 +344,7 @@ export async function bootGame() {
   }
 
   function positionCamera(immediate = false, dt = 1 / 60) {
+    let desiredFov=43;
     if (mode === 'menu') {
       player.position.set(0, 0, 0); player.rotation.y = -.75 + (reduceMotion ? 0 : Math.sin(time * .10) * .14);
       animateShip(player, reduceMotion ? 0 : time, 0, weather.roughness, 0);
@@ -334,13 +352,24 @@ export async function bootGame() {
       const portrait = innerWidth < 650;
       cameraTarget.set(portrait ? -1 : -5.3, .3, -.5);
       cameraPosition.set(portrait ? 18 : 19, portrait ? 26 : 20.5, 28);
+      lastCameraView='menu';
     } else {
-      const dist = innerWidth < 600 ? 30 : 23;
-      cameraTarget.set(player.position.x, .7, player.position.z);
-      cameraPosition.set(player.position.x + dist * .43, dist * 1.04, player.position.z + dist);
+      const view=cameraRig.mode,deck=view==='deck';
+      immediate=immediate||lastCameraView==='menu'||(lastCameraView!==view&&(deck||lastCameraView==='deck'));
+      cameraRig.update(dt,immediate||reduceMotion);
+      const p=cameraRig.pose(player.position,heading,innerWidth<600,player.userData.visual?.position.y||0);
+      const eye=deck?p.eye:clearCamera(p.eye,p.target,ISLANDS,coastlineRadius);
+      cameraTarget.set(p.target.x,p.target.y,p.target.z);cameraPosition.set(eye.x,eye.y,eye.z);
+      desiredFov=p.fov;lastCameraView=view;
     }
-    if (immediate) camera.position.copy(cameraPosition);
-    else camera.position.lerp(cameraPosition, 1 - Math.exp(-dt * 5));
+    if(immediate||reduceMotion||mode!=='menu'&&cameraRig.mode==='deck')camera.position.copy(cameraPosition);
+    else camera.position.lerp(cameraPosition,1-Math.exp(-dt*7));
+    if(mode!=='menu'&&cameraRig.mode!=='deck'){
+      const safe=clearCamera(camera.position,cameraTarget,ISLANDS,coastlineRadius);
+      camera.position.set(safe.x,safe.y,safe.z);
+    }
+    const nextFov=immediate||reduceMotion?desiredFov:camera.fov+(desiredFov-camera.fov)*(1-Math.exp(-dt*8));
+    if(Math.abs(camera.fov-nextFov)>.01){camera.fov=nextFov;camera.updateProjectionMatrix();}
     camera.lookAt(cameraTarget);
   }
   function resize() {
@@ -439,6 +468,7 @@ export async function bootGame() {
     snapshot: () => ({ mode, exploring, score, hp, points, speed: +speed.toFixed(3), heading,
       player: { x: +player.position.x.toFixed(3), z: +player.position.z.toFixed(3) },
       quality: settings.quality, weather: settings.weather, audio: audio.enabled,
+      camera: {...cameraRig.snapshot(),fov:camera.fov,position:{x:camera.position.x,y:camera.position.y,z:camera.position.z}},
       activeShots: combat.activeShots, activeEffects:combat.activeEffects, enemyCount: enemies.filter(e => e.hp > 0 && e.ship.visible).length,
       renderCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,

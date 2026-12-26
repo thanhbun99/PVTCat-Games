@@ -1,5 +1,5 @@
 /** Keyboard and multitouch input, independent from the game state machine. */
-export function createControls({ surface, buttons = [], onPause = () => {}, onMap = () => {} }) {
+export function createControls({ surface, buttons = [], onPause = () => {}, onMap = () => {}, onCamera = () => {} }) {
   const bindings = new Map([
     ['KeyW', 'up'], ['ArrowUp', 'up'], ['KeyS', 'down'], ['ArrowDown', 'down'],
     ['KeyA', 'left'], ['ArrowLeft', 'left'], ['KeyD', 'right'], ['ArrowRight', 'right'],
@@ -66,6 +66,12 @@ export function createControls({ surface, buttons = [], onPause = () => {}, onMa
     if (!active || event.defaultPrevented) return;
     if (event.code === 'KeyM') {
       if (!event.repeat) { event.preventDefault(); onMap(); }
+      return;
+    }
+    const cameraAction={KeyC:'cycle',KeyR:'reset',Equal:'in',Minus:'out',NumpadAdd:'in',NumpadSubtract:'out'}[event.code];
+    if(cameraAction){
+      event.preventDefault();
+      if(!event.repeat||cameraAction==='in'||cameraAction==='out')onCamera(cameraAction);
       return;
     }
     if (!bindings.has(event.code)) return;
