@@ -1,6 +1,6 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.5';
-import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.5';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.6';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.6';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -283,11 +283,30 @@ const contactVertexShader=/* glsl */`
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.0);
   }
 `;
+// Directional relief is composited below the existing foam. These are
+// shaded surface ripples, not additional opaque white foam stripes.
+const reliefGLSL=/* glsl */`
+  vec2 rippleRelief(float phase,float mask,float variation){
+    float slope=sin(phase);
+    float crest=pow(max(0.,cos(phase)),3.);
+    float light=mask*(.60*max(slope,0.)+.40*crest)*variation;
+    float shade=mask*max(-slope,0.)*variation;
+    return vec2(light,shade);
+  }
+  vec4 blendRelief(vec3 base,float alpha,vec2 relief,vec3 water,vec3 sky){
+    float r=clamp(relief.x+relief.y,0.,.34);
+    vec3 tint=mix(water*.64,mix(water,sky,.48),relief.x/max(relief.x+relief.y,.001));
+    float total=alpha+r*(1.-alpha);
+    vec3 color=(base*alpha+tint*r*(1.-alpha))/max(total,.001);
+    return vec4(color,total);
+  }
+`;
 const contactFragmentShader=/* glsl */`
   uniform float uTime,uPower,uReverse,uShoreScale;
-  uniform vec3 uFoam;
+  uniform vec3 uFoam,uDeep,uSky;
   uniform sampler2D uWaterDetail,uShoreDistance;
   varying vec2 vLocal,vWaterPos;
+  ${reliefGLSL}
   void main(){
     float x=abs(vLocal.x),z=vLocal.y,travelZ=z*uReverse;
     vec2 p=vWaterPos;
@@ -319,13 +338,23 @@ const contactFragmentShader=/* glsl */`
     float churn=plume*pow(clamp(uPower,0.,1.),.65)*(.20+.32*field+.19*grains+.12*lace);
     float foam=clamp(sideFoam+bowFoam+churn,0.,.78);
     // Soft boundary and shoreline mask for both contact and foam.
-    float boundary=(1.-smoothstep(2.04,2.42,x))*(1.-smoothstep(4.91,5.34,abs(z)));
+    float boundary=(1.-smoothstep(3.12,3.76,x))*(1.-smoothstep(5.65,6.14,abs(z)));
     vec2 rg=texture2D(uShoreDistance,p*uShoreScale+.5).rg;
     float shore=dot(rg,vec2(65280./65535.,255./65535.))*10.-2.;
-    float alpha=clamp(softShade*(1.-foam)+foam,0.,.80)*boundary*smoothstep(-.10,.48,shore);
+    float shoreMask=smoothstep(-.10,.48,shore);
+    float alpha=clamp(softShade*(1.-foam)+foam,0.,.80)*boundary*shoreMask;
     vec3 foamColor=mix(uFoam,vec3(.93,.98,.96),.27+.29*uPower+.14*grains);
     vec3 color=mix(vec3(.015,.06,.07),foamColor,foam/max(softShade*(1.-foam)+foam,.001));
-    gl_FragColor=vec4(color,alpha);
+    // Wave fronts hug the bow/midship and fan outward downstream.
+    float spread=.14*max(0.,1.10-travelZ)+.025*pow(max(0.,1.10-travelZ),2.);
+    float radial=x-hullWidth-spread;
+    float waviness=.18*sin(travelZ*1.36-uTime*1.12+broad.r*3.1)+.14*(n.g-.5);
+    float phase=(radial+waviness)*6.8-uTime*1.65;
+    float mask=smoothstep(.04,.31,x-hullWidth)*(1.-smoothstep(1.35,2.70,x-hullWidth));
+    mask*=smoothstep(-5.65,-4.05,travelZ)*(1.-smoothstep(2.1,3.2,travelZ));
+    float variation=.48+.52*field;
+    vec2 relief=rippleRelief(phase,mask*uPower*.44*boundary*shoreMask,variation);
+    gl_FragColor=blendRelief(color,alpha,relief,uDeep,uSky);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -346,10 +375,11 @@ const trailVertexShader=/* glsl */`
 `;
 const trailFragmentShader=/* glsl */`
   uniform float uTime,uShoreScale,uDetail;
-  uniform vec3 uFoam;
+  uniform vec3 uFoam,uDeep,uSky;
   uniform sampler2D uWaterDetail,uShoreDistance;
   varying vec2 vUV,vWaterPos;
   varying float vAge,vPower,vCap;
+  ${reliefGLSL}
   void main(){
     float age=clamp(vAge/4.1,0.,1.),side=abs(vUV.x*2.-1.);
     vec2 p=vWaterPos;
@@ -381,7 +411,16 @@ const trailFragmentShader=/* glsl */`
     alpha*=smoothstep(-.10,.48,shore);
     alpha*=mix(.90,1.,clamp(uDetail,0.,1.));
     vec3 brightFoam=mix(uFoam,vec3(.93,.98,.96),.27+.29*young+.14*grains);
-    gl_FragColor=vec4(brightFoam,clamp(alpha,0.,.86));
+    // Curved ridges inside the moving V are carried by the historical
+    // ribbon. Noise gently bends their phase and breaks their continuity.
+    float phase=side*(8.2+vAge*12.0)+.72*sin(vAge*2.7+broad.r*4.2)+.55*(n.g-.5)-uTime*1.65;
+    float rippleMask=smoothstep(.12,.32,side)*(1.-smoothstep(.88,1.,side));
+    float ridgeLife=(1.-smoothstep(.56,1.,age))*clamp(vCap,0.,1.);
+    vec2 relief=rippleRelief(phase,rippleMask*ridgeLife*strength*.32*smoothstep(-.10,.48,shore),.46+.54*field);
+    float foamAlpha=clamp(alpha,0.,.86);
+    // Vary brightness within existing foam as waves pass underneath.
+    brightFoam*=1.+.10*(relief.x-relief.y);
+    gl_FragColor=blendRelief(brightFoam,foamAlpha,relief,uDeep,uSky);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -422,7 +461,7 @@ export function createOcean(scene) {
   const trailDetail={value:.65},trailLift={value:.17};
   const trailMaterial=new T.ShaderMaterial({
     uniforms:{uTime:uniforms.uTime,uSwell:uniforms.uSwell,uFoam:foamColor,uWaterDetail:uniforms.uWaterDetail,
-      uShoreDistance:uniforms.uShoreDistance,uShoreScale:uniforms.uShoreScale,uDetail:trailDetail,uLift:trailLift},
+      uShoreDistance:uniforms.uShoreDistance,uShoreScale:uniforms.uShoreScale,uDetail:trailDetail,uLift:trailLift,uDeep:uniforms.uDeep,uSky:uniforms.uSky},
     vertexShader:trailVertexShader,fragmentShader:trailFragmentShader,transparent:true,depthWrite:false,side:T.DoubleSide,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
   });
@@ -444,12 +483,12 @@ export function createOcean(scene) {
   const playerWake=makeWake(),enemyWakes=Array.from({length:ENEMY_SPAWNS.length},makeWake);
   // Replace the former contact ellipse; one shared geometry and program,
   // with independent speed uniforms per vessel. No extra draw per ship.
-  const contactGeo=new T.PlaneGeometry(4.9,10.8,10,22).rotateX(-Math.PI/2);
+  const contactGeo=new T.PlaneGeometry(7.7,12.4,16,26).rotateX(-Math.PI/2);
   const contacts=Array.from({length:1+ENEMY_SPAWNS.length},()=>{
     const material=new T.ShaderMaterial({
       uniforms:{uTime:uniforms.uTime,uSwell:uniforms.uSwell,uLift:trailLift,uFoam:foamColor,
         uWaterDetail:uniforms.uWaterDetail,uShoreDistance:uniforms.uShoreDistance,uShoreScale:uniforms.uShoreScale,
-        uPower:{value:0},uReverse:{value:1}},
+        uPower:{value:0},uReverse:{value:1},uDeep:uniforms.uDeep,uSky:uniforms.uSky},
       vertexShader:contactVertexShader,fragmentShader:contactFragmentShader,transparent:true,depthWrite:false,
       side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
     });

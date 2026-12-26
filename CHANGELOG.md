@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.6 — Gợn sóng tương tác với thân tàu
+
+- Gờ sóng cong dọc mạn và lan về phía sau, có vùng sáng và tối mềm, nhiễu theo nước.
+- Gợn trong vệt chữ V dùng quỹ đạo lịch sử; giữ lớp bọt hiện tại, giảm dần theo tốc độ, tuổi và khoảng cách.
+- Mở vùng tiếp xúc, không thêm mesh/lượt render; đây là hiệu ứng shading, không phải mô phỏng thủy động lực học.
+
 ## Alpha 0.6.5 — Hòa quyện tàu và mặt biển
 
 - Bọt mạn, sóng mũi và bọt đuôi phụ thuộc tốc độ thực; vùng chuyển tiếp chồng mềm lên vệt chữ V.
