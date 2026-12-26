@@ -1,4 +1,4 @@
-import { VERSION, WEATHER_LABELS, TREASURE_COUNT } from './config.js?v=0.5.7';
+import { VERSION, WEATHER_LABELS, TREASURE_COUNT } from './config.js?v=0.5.8';
 
 const anchor = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="4" r="2.2"/><path d="M12 6.5V21M7 10h10M3 14c0 4 4 7 9 7s9-3 9-7M3 14l-2 2m2-2 3 2m15-2 2 2m-2-2-3 2"/></svg>';
 const settings = prefix => `

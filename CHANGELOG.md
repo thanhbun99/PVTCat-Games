@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.5.8 — Rừng và kiến trúc ven biển
+
+- Cọ lá chét, tán cây nhiều chi tiết ở Cao/Ultra; phân bố cây có khoảng cách. Vách đá xếp tầng và cây bám đá.
+- Nhà hai tầng, mặt tiền đa dạng, móng bám dốc, đèn bến cảng.
+- Giữ bản đồ và gameplay; dùng lại hình học, vật liệu, instancing và shader hiện có.
+
 ## Alpha 0.5.7 — Đất liền và làng ven biển
 
 - Đồi, sườn núi, màu đất đá, cây cọ và tán lá cải tiến. Nhà mái ngói, hiên, cửa chớp, kho hàng ở đảo đủ diện tích.
