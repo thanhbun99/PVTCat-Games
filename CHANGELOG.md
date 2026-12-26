@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.11 — Sóng biển nhiều lớp
+
+- Tăng biên độ sóng vừa phải; đỉnh và hõm có chiều sâu, gợn đa hướng biến thiên theo thời tiết.
+- Bọt ngoài khơi chỉ xuất hiện ở cụm đỉnh sóng, sóng bờ hướng vào bãi. Giảm chi tiết tần số cao theo khoảng cách lấy mẫu.
+- Giữ nguyên shader Thấp, vệt đuôi và vùng bọt quanh tàu; không thêm tài nguyên hay lượt dựng hình.
+
 ## Alpha 0.6.10 — Nối bọt mạn và đuôi tàu
 
 - Bổ sung bọt chuyển tiếp nhẹ ở hai góc đuôi, mở dần vào vai vệt chữ V và tan mềm theo khoảng cách/tốc độ.

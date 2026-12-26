@@ -1,14 +1,14 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.10';
-import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.10';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.11';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.11';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
-  dawn:   { deep: '#176a7d', shallow: '#4bbaa9', sky: '#e8b99a', sun: '#ffcb8c', light: [-0.65, 0.42, -0.64], swell: 0.155 },
-  day:    { deep: '#104a65', shallow: '#45b9a3', sky: '#b5dce1', sun: '#fff0d5', light: [-0.48, 0.80, -0.35], swell: 0.19 },
-  sunset: { deep: '#155d73', shallow: '#48a698', sky: '#dca48a', sun: '#ffd197', light: [-0.65, 0.36, -0.62], swell: 0.168 },
-  night:  { deep: '#0d3a54', shallow: '#347d80', sky: '#6483ad', sun: '#b7d7ff', light: [-0.35, 0.72, -0.52], swell: 0.112 },
-  storm:  { deep: '#214f60', shallow: '#5d9690', sky: '#869d9e', sun: '#bccbd0', light: [-0.30, 0.80, -0.45], swell: 0.35 }
+  dawn:   { deep: '#176a7d', shallow: '#4bbaa9', sky: '#e8b99a', sun: '#ffcb8c', light: [-0.65, 0.42, -0.64], swell: 0.18 },
+  day:    { deep: '#104a65', shallow: '#45b9a3', sky: '#b5dce1', sun: '#fff0d5', light: [-0.48, 0.80, -0.35], swell: 0.225 },
+  sunset: { deep: '#155d73', shallow: '#48a698', sky: '#dca48a', sun: '#ffd197', light: [-0.65, 0.36, -0.62], swell: 0.195 },
+  night:  { deep: '#0d3a54', shallow: '#347d80', sky: '#6483ad', sun: '#b7d7ff', light: [-0.35, 0.72, -0.52], swell: 0.13 },
+  storm:  { deep: '#214f60', shallow: '#5d9690', sky: '#869d9e', sun: '#bccbd0', light: [-0.30, 0.80, -0.45], swell: 0.41 }
 };
 
 // The islands never move. Bake their radial shoreline distance once rather than
@@ -230,37 +230,67 @@ const refinedFragmentShader=/* glsl */`
     water*=.91+.18*mottling;
     float seabed=smoothstep(.48,.78,nA.g*.65+nB.r*.35)*smoothstep(.45,1.9,shore)*(1.-smoothstep(3.,7.,shore));
     water=mix(water,water*vec3(.58,.78,.70),seabed*.43);
-    float r1=dot(p,vec2(1.05,.72))+uTime*1.25;
-    float r2=dot(p,vec2(-.84,1.48))-uTime*.92;
-    float c1=cos(r1+nA.r*2.8),c2=cos(r2+nB.r*3.1);
-    vec3 ripple=vec3(.075*c1+.041*c2,0.,.048*c1+.078*c2);
-    ripple+=vec3(nB.g-.5,0.,nA.g-.5)*.264;
+    // Uneven, crossing wave trains rather than parallel periodic stripes.
+    // Use existing noise samples to bend the phase; attenuate high-frequency
+    // detail in screen space before it can shimmer in the distance.
+    float agitation=smoothstep(.13,.41,uSwell);
+    float r1=dot(p,vec2(.91,.53))+uTime*1.12+(nA.r-.5)*4.6;
+    float r2=dot(p,vec2(-.69,1.26))-uTime*1.08+(nB.r-.5)*4.1;
+    float r3=dot(p,vec2(1.90,-1.12))+uTime*1.76+(nA.g-.5)*2.8;
+    float c1=cos(r1+.38*sin(r2*.56)),c2=cos(r2+.31*sin(r1*.65)),c3=cos(r3);
     float fine=1.-smoothstep(.13,.55,max(length(dFdx(p*.31)),length(dFdy(p*.31))));
-    ripple+=vec3(nC.g-.5,0.,nC.b-.5)*.19*nearFade*fine*uDetail;
-    vec3 normal=normalize(vWaveNormal+ripple);
+    float midFade=1.-smoothstep(.65,2.4,fwidth(r3));
+    vec3 ripple=vec3(.107*c1-.052*c2,.0,.064*c1+.095*c2);
+    ripple+=vec3(.068,0.,-.040)*c3*midFade*(.48+.38*uDetail);
+    ripple+=vec3(nB.g-.5,0.,nA.g-.5)*.20;
+    ripple+=vec3(nC.g-.5,0.,nC.b-.5)*.16*nearFade*fine*uDetail;
+    ripple*=.92+.40*agitation;
+    // Large wave relief and small normal variation share the same surface.
+    vec3 macroNormal=normalize(vWaveNormal);
+    vec3 normal=normalize(vec3(macroNormal.x*1.40,macroNormal.y,macroNormal.z*1.40)+ripple);
+    float height01=clamp(vWorld.y/max(uSwell,.001),-1.,1.);
+    float lift=smoothstep(-.32,.82,height01);
+    float trough=smoothstep(.12,.87,-height01);
+    float swellRelief=(.10+.085*agitation)*(1.-shallows*.50);
+    water*=1.+swellRelief*lift-swellRelief*1.22*trough;
+    // Subtle alternating light on the long waves, not extra white lines.
+    float waveLight=(sin(r1)*.52+sin(r2)*.33+sin(r3)*.15*midFade);
+    water*=1.+waveLight*(.045+.035*agitation)*(.6+.4*mottling);
     vec3 viewDir=normalize(cameraPosition-vWorld);
     float facing=max(dot(normal,viewDir),0.);
     float fresnel=.025+.975*pow(1.-facing,5.);
     water=mix(water,uSky,.035+fresnel*.49);
     vec3 halfway=normalize(normalize(uLightDirection)+viewDir);
     float ndh=max(dot(normal,halfway),0.);
-    float glitter=pow(ndh,180.)*smoothstep(.39,.73,nC.r*.6+nB.g*.4);
-    water+=uSun*(pow(ndh,36.)*.035+glitter*.72*nearFade);
+    float glitter=pow(ndh,148.)*smoothstep(.39,.73,nC.r*.6+nB.g*.4);
+    water+=uSun*(pow(ndh,40.)*(.041+.015*agitation)+glitter*.66*nearFade);
+    // Sky sheen varies continuously with the local wave slope and viewing
+    // angle. No reflection render target and no extra texture reads.
+    float sheen=smoothstep(.12,.70,1.-facing)*smoothstep(.05,.70,lift);
+    water=mix(water,uSky,sheen*(.045+.045*agitation));
     // Broken light patterns in shallow water; avoid a continuous white network.
     float caustic=(1.-smoothstep(.035,.10,abs(nA.g-nB.g*.83-.085)))*smoothstep(.24,.73,nC.r);
     water+=vec3(.065,.13,.10)*caustic*shallows*nearFade;
     // Outward travelling bands with spatially variable timing, soft edges
     // and independent breakup at two scales.
-    float phase=shore*3.8-uTime*1.9+nA.r*4.4+nB.r*1.9;
+    // Incoming surf moves towards the beach; spatially varying phase
+    // avoids a perfectly regular line around each island.
+    float phase=shore*3.8+uTime*1.9+nA.r*4.4+nB.r*1.9;
     float band=pow(.5+.5*cos(phase),8.);
     float breakup=smoothstep(.33,.69,nA.r*.48+nB.g*.34+nC.r*.18);
     float edge=.19+.18*sin(uTime*1.42+nA.r*6.28)+.19*(nB.g-.5);
     float shoreFoam=(1.-smoothstep(.045,.36,abs(shore-edge)))*smoothstep(-.32,.08,shore);
     shoreFoam*=.52+.48*breakup;
     float surf=band*breakup*smoothstep(.28,.65,shore)*(1.-smoothstep(1.4,3.8,shore))*.53;
-    float peak=smoothstep(.60,.91,vWorld.y/max(uSwell,.001));
-    float whitecap=peak*smoothstep(.53,.79,nA.g*.45+nB.r*.55)*nearFade*.24;
-    float foam=clamp(shoreFoam*.75+surf*.77+whitecap*.65,0.,.78);
+    // Wind-driven caps are restricted to actual high waves and short
+    // broken crest patches. Keep open water between them, especially in
+    // calm conditions, so the established ship wake stays distinct.
+    float peak=smoothstep(.48,.88,height01);
+    float crestPatch=smoothstep(.43,.79,nA.r*.43+nB.g*.37+nC.r*.20);
+    float crestShape=smoothstep(.32,.89,sin(r1+.20*sin(r2))*.5+.5);
+    float offshore=smoothstep(1.8,5.8,shore);
+    float whitecap=peak*crestPatch*crestShape*nearFade*offshore*(.13+.34*agitation);
+    float foam=clamp(shoreFoam*.75+surf*.77+whitecap,0.,.78);
     water=mix(water,mix(uSky,vec3(.80,.91,.85),.78),foam);
     float fog=smoothstep(uFogRange.x,uFogRange.y,dist);
     water=mix(water,uSky,fog*.78);
