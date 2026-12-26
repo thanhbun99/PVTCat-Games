@@ -1,5 +1,11 @@
 # Changelog — Hải Trình
 
+## Alpha 0.6.3 — Vệt sóng chữ V
+
+- Tăng góc mở theo tốc độ và tuổi bọt, tập trung độ sáng ở hai nhánh, giảm bọt giữa.
+- Mặt nạ khoảng cách đến đầu/cuối từng đoạn và thu hẹp đầu vệt; tránh cạnh cắt chữ nhật khi rẽ, dừng hoặc đảo hướng.
+- Giữ giới hạn 128 điểm/tàu, 4,1 giây, không đổi mặt biển hoặc gameplay.
+
 ## Alpha 0.6.2 — Vệt bọt rõ hơn
 
 - Tăng độ sáng, độ đậm và bề rộng gần đuôi, duy trì hai nhánh bọt phân tán và tuổi thọ 4,1 giây.

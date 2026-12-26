@@ -1,6 +1,6 @@
 import * as T from '../../shared/three.js';
-import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.2';
-import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.2';
+import { ISLANDS, ENEMY_SPAWNS, WORLD_LIMIT, coastlineRadius } from './config.js?v=0.6.3';
+import { createWakeHistory, WAKE_ROWS, WAKE_COLS } from './wake-trail.js?v=0.6.3';
 
 // Colors are authored in sRGB; Three converts Color uniforms to linear light.
 const WATER_PALETTES = {
@@ -285,13 +285,13 @@ const wakeVertexShader = /* glsl */`
 
 const trailVertexShader=/* glsl */`
   uniform float uTime,uSwell,uLift;
-  attribute float aAge,aPower;
+  attribute float aAge,aPower,aCap;
   varying vec2 vUV,vWaterPos;
-  varying float vAge,vPower;
+  varying float vAge,vPower,vCap;
   ${waveGLSL}
   void main(){
     vec3 world=(modelMatrix*vec4(position,1.0)).xyz;
-    vUV=uv;vWaterPos=world.xz;vAge=aAge;vPower=aPower;
+    vUV=uv;vWaterPos=world.xz;vAge=aAge;vPower=aPower;vCap=aCap;
     world.y=surfaceHeight(world.xz,uTime,uSwell)+uLift;
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.0);
   }
@@ -301,33 +301,35 @@ const trailFragmentShader=/* glsl */`
   uniform vec3 uFoam;
   uniform sampler2D uWaterDetail,uShoreDistance;
   varying vec2 vUV,vWaterPos;
-  varying float vAge,vPower;
+  varying float vAge,vPower,vCap;
   void main(){
     float age=clamp(vAge/4.1,0.,1.),side=abs(vUV.x*2.-1.);
     vec2 p=vWaterPos;
     vec3 n=texture2D(uWaterDetail,p*.29+vec2(.031,-.018)*uTime).rgb;
     vec3 m=texture2D(uWaterDetail,vec2(p.x*.83+p.y*.21,p.y*.83-p.x*.21)+vec2(-.043,.025)*uTime).rgb;
     float noiseMix=n.r*.58+m.g*.42;
-    // Strong aerated core at emission, irregular diverging shoulders,
-    // then a wider broken patch as the foam ages.
-    float envelope=1.-smoothstep(.76,1.,side);
-    float young=1.-smoothstep(.10,.48,age);
-    float center=1.-smoothstep(.16,.71,side);
-    float edgePos=.51+.22*age+(n.g-.5)*.17;
-    float edge=1.-smoothstep(.055,.25,abs(side-edgePos));
-    float churn=smoothstep(.24,.69,n.g*.44+m.r*.56);
-    float bubbles=smoothstep(.37,.73,noiseMix);
-    float core=center*(.26+.54*young)*mix(.46,1.,churn);
-    float arms=edge*(.24+.48*young)*mix(.40,1.,bubbles);
-    float flecks=bubbles*.25*mix(.65,1.,churn);
-    float fade=1.-smoothstep(.24,1.,age);
-    float alpha=(core+arms+flecks)*envelope*fade*pow(clamp(vPower,0.,1.),.60);
+    // Two bright divergent foam crests; leave mostly clear water between
+    // them. Their separation comes from the widening world-space ribbon.
+    float young=1.-smoothstep(.07,.38,age);
+    float envelope=1.-smoothstep(.88,1.,side);
+    float armCenter=.72+(n.g-.5)*.045;
+    float armDistance=abs(side-armCenter);
+    float crest=1.-smoothstep(.045,.15,armDistance);
+    float shoulder=1.-smoothstep(.10,.24,armDistance);
+    float broken=smoothstep(.22,.74,noiseMix);
+    float grain=smoothstep(.33,.72,n.g*.44+m.r*.56);
+    float arms=(crest*.84+shoulder*.24)*mix(.64,1.,broken);
+    float core=(1.-smoothstep(.04,.34,side))*(.035+.34*young)*mix(.55,1.,grain);
+    float flecks=smoothstep(.48,.83,noiseMix)*shoulder*.12;
+    float fade=1.-smoothstep(.25,1.,age);
+    float strength=pow(clamp(vPower,0.,1.),.52);
+    float alpha=(arms+core+flecks)*envelope*fade*strength*clamp(vCap,0.,1.);
     vec2 rg=texture2D(uShoreDistance,p*uShoreScale+.5).rg;
     float shore=dot(rg,vec2(65280./65535.,255./65535.))*10.-2.;
     alpha*=smoothstep(-.10,.48,shore);
     alpha*=mix(.90,1.,clamp(uDetail,0.,1.));
-    vec3 brightFoam=mix(uFoam,vec3(.92,.97,.94),.32+.34*young);
-    gl_FragColor=vec4(brightFoam,clamp(alpha,0.,.88));
+    vec3 brightFoam=mix(uFoam,vec3(.96,.99,.96),.55+.28*young);
+    gl_FragColor=vec4(brightFoam,clamp(alpha,0.,.95));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -374,15 +376,15 @@ export function createOcean(scene) {
   });
   function makeWake(){
     const n=WAKE_ROWS*WAKE_COLS,geometry=new T.BufferGeometry(),history=createWakeHistory();
-    const positions=new Float32Array(n*3),uv=new Float32Array(n*2),ages=new Float32Array(n),powers=new Float32Array(n);
+    const positions=new Float32Array(n*3),uv=new Float32Array(n*2),ages=new Float32Array(n),powers=new Float32Array(n),caps=new Float32Array(n);
     const indices=new Uint16Array((WAKE_ROWS-1)*(WAKE_COLS-1)*6);
-    for(const [name,array,size] of [['position',positions,3],['uv',uv,2],['aAge',ages,1],['aPower',powers,1]]){
+    for(const [name,array,size] of [['position',positions,3],['uv',uv,2],['aAge',ages,1],['aPower',powers,1],['aCap',caps,1]]){
       geometry.setAttribute(name,new T.BufferAttribute(array,size).setUsage(T.DynamicDrawUsage));
     }
     geometry.setIndex(new T.BufferAttribute(indices,1).setUsage(T.DynamicDrawUsage));geometry.setDrawRange(0,0);
     const wake=new T.Mesh(geometry,trailMaterial);wake.name='World-space foam ribbon';wake.renderOrder=2;wake.frustumCulled=false;wake.visible=false;scene.add(wake);
     function refresh(){
-      const count=history.write(positions,uv,ages,powers,indices);geometry.setDrawRange(0,count);wake.visible=count>0;
+      const count=history.write(positions,uv,ages,powers,indices,caps);geometry.setDrawRange(0,count);wake.visible=count>0;
       if(count){for(const attr of Object.values(geometry.attributes))attr.needsUpdate=true;geometry.index.needsUpdate=true;}
     }
     return {wake,history,refresh,reset(){history.reset();geometry.setDrawRange(0,0);wake.visible=false;}};
