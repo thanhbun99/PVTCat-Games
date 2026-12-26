@@ -48,7 +48,11 @@ try{
  const manifest=JSON.parse(await fs.readFile(path.join(game,'assets/blender/manifest.json'),'utf8'));
  const label=await page.locator('.identity small').textContent();
  assert.match(label,new RegExp('BLENDER '+manifest.models.length+'/'+manifest.models.length));
- assert.equal(loaded.size,manifest.models.length);
+ const living=JSON.parse(await fs.readFile(path.join(game,'assets/living/manifest.json'),'utf8'));
+ assert.equal(loaded.size,manifest.models.length+living.models.length);
+ assert.match(label,/5\/5/);
+ const stats=await page.locator('#world').evaluate(el=>({rigged:Number(el.dataset.rigged),people:Number(el.dataset.riggedPeople),trees:Number(el.dataset.treeMeshes)}));
+ assert.equal(stats.rigged,3);assert.ok(stats.people>=12);assert.ok(stats.trees>=2);
  const webgl=await page.locator('#world canvas').evaluate(c=>{
   const gl=c.getContext('webgl2')||c.getContext('webgl');return gl&&!gl.isContextLost()?gl.getParameter(gl.VERSION):null;
  });
@@ -56,10 +60,10 @@ try{
  assert.equal(await page.locator('#world canvas').count(),1);
  // Capture the real scene after the first completed frames, not a mock renderer.
  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
- const screenshot=path.join(game,'assets/blender/web-review.jpg');
+ const screenshot=path.join(game,'assets/living/web-review.jpg');
  await page.screenshot({path:screenshot,type:'jpeg',quality:90,timeout:60000});
  assert.ok((await fs.stat(screenshot)).size>20000,'Empty browser screenshot');
  assert.deepEqual(errors,[]);
  console.log('PASS real Chromium WebGL; loaded '+loaded.size+' GLBs; '+webgl);
- await fs.writeFile(path.join(game,'assets/blender/web-review.json'),JSON.stringify({models:loaded.size,webgl,viewport:[1366,900],quality:'medium',renderer:'software smoke test; not a GPU benchmark'},null,2)+'\n');
+ await fs.writeFile(path.join(game,'assets/living/web-review.json'),JSON.stringify({models:loaded.size,...stats,webgl,viewport:[1366,900],quality:'medium',renderer:'software smoke test; not a GPU benchmark'},null,2)+'\n');
 } finally {await browser?.close();await new Promise(r=>server.close(r));}

@@ -1,7 +1,8 @@
-import {PROFILES} from './preferences.js?v=0.5.1';
-import {DEF,ROADS,clamp,capacity,contains,maxHP,afford,newGame,build,placement,recruit,action,startWave,tick,saveData,loadData} from './simulation.js?v=0.5.1';
-import {createView} from './world.js?v=0.5.1';
-import {loadBlenderArt} from './blender-art.js?v=0.5.1';
+import {PROFILES} from './preferences.js?v=0.5.2';
+import {DEF,ROADS,clamp,capacity,contains,maxHP,afford,newGame,build,placement,recruit,action,startWave,tick,saveData,loadData} from './simulation.js?v=0.5.2';
+import {createView} from './world.js?v=0.5.2';
+import {loadBlenderArt} from './blender-art.js?v=0.5.2';
+import {loadLivingArt} from './living-art.js?v=0.5.2';
 const SAVE='pvtcat.thanh-lang.save.v2';
 const $=q=>document.querySelector(q);
 const PATHS={house:'M3 11 12 3 21 11M5 10v11h14V10M10 21v-7h4v7',hall:'M3 21V10h18v11M1 10l11-7 11 7M7 10v11m5-11v11m5-11v11',wood:'M7 4h10l4 14H3L7 4ZM6 18v3m6-3v3m6-3v3M7 8h10',stone:'m3 17 2-9 7-5 7 4 2 10-9 4-9-4Zm2-9 7 4 7-5m-7 5v9',farm:'M12 22V3m0 7c-5 0-7-3-7-6 5 0 7 3 7 6Zm0 5c5 0 7-3 7-6-5 0-7 3-7 6Zm0 5c-5 0-7-3-7-6 5 0 7 3 7 6Z',people:'M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 11v-4a6 6 0 0 1 12 0v4m2-16a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2',sword:'m5 21 3-3M4 13l7 7M8 16 19 3l2 1-1 4L11 19M5 3l15 18',tower:'M6 22V8H4V3h4v3h3V3h3v3h3V3h3v5h-2v14M4 22h16M10 22v-6h4v6M9 11h6',wall:'M2 21V7l2-4 2 4v14M8 21V7l2-4 2 4v14m2 0V7l2-4 2 4v14m2 0V7l2-4 2 4v14M1 11h22M1 17h22',gate:'M3 22V3h4v19M17 22V3h4v19M7 6h10M9 22V11m3 11V11m3 11V11M7 17h10'};
@@ -16,9 +17,10 @@ export async function boot({initialState,preferences,onProgress=()=>{},onOutcome
  $('#resources').innerHTML=[['wood','Gỗ'],['stone','Đá'],['farm','Lương thực'],['people','Dân cư'],['sword','Binh lính']].map(([key,label],i)=>`<div class="resource" title="${label}">${icon(key)}<div><small>${label}</small><b id="stat-${i}">0</b><span class="rate" id="rate-${i}"></span></div></div>`).join('');$('#wave-icon').innerHTML=icon('sword');
  const T=await import('../../shared/three.js');onProgress('scene');
  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
- const art=await loadBlenderArt(T);
- const view=createView(T,$('#world'),{quality:qualityName,art});
- const artLabel=document.querySelector('.identity small');if(artLabel)artLabel.textContent='PVTCAT · '+(art.count?'BLENDER '+art.count+'/'+art.expected:'ART DỰ PHÒNG');
+ const art=await loadBlenderArt(T);const living=await loadLivingArt(T);
+ const view=createView(T,$('#world'),{quality:qualityName,art,living});
+ const artLabel=document.querySelector('.identity small');if(artLabel)artLabel.textContent='PVTCAT · '+(art.count?'BLENDER '+art.count+'/'+art.expected+' · '+living.count+'/'+living.expected:'ART DỰ PHÒNG');
+ $('#world').dataset.rigged=String(living.rigged);
  function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;toastUntil=clock+5;}
  function save(manual=false){const data=saveData(state);if(!data){if(manual)toast('Chỉ lưu giữa các đợt; bản lưu trước vẫn được giữ.');return;}try{localStorage.setItem(SAVE,data);$('#save-status').textContent='Đã lưu trên trình duyệt';if(manual){toast('Đã lưu làng.');play('saved');}return true;}catch{$('#save-status').textContent='Không lưu được';if(manual)toast('Trình duyệt không cho phép lưu hoặc đã hết dung lượng.');}}
  function setSelected(id){selected=id;inspectKey='';view.select(id);updateInspector();}
@@ -44,7 +46,7 @@ export async function boot({initialState,preferences,onProgress=()=>{},onOutcome
 
  const map=$('#minimap'),ctx=map.getContext('2d');function drawMap(){const w=map.width,h=map.height,px=x=>(x+70)/140*w,py=z=>(z+70)/140*h;ctx.fillStyle='#2c3c2c';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#7b785c';ctx.lineWidth=2;for(const r of ROADS){ctx.beginPath();r.forEach((p,i)=>i?ctx.lineTo(px(p[0]),py(p[1])):ctx.moveTo(px(p[0]),py(p[1])));ctx.stroke();}ctx.setLineDash([3,3]);ctx.strokeStyle='#a1ad7f55';ctx.strokeRect(px(-53),py(-51),106/140*w,102/140*h);ctx.setLineDash([]);for(const b of state.buildings){ctx.save();ctx.translate(px(b.x),py(b.z));ctx.rotate(-b.a);ctx.fillStyle=b.p<1?'#8f9173':b.type==='hall'?'#d0bd87':b.type==='tower'?'#9eb1a6':'#9a9979';ctx.fillRect(-DEF[b.type].w/280*w,-DEF[b.type].d/280*h,DEF[b.type].w/140*w,DEF[b.type].d/140*h);ctx.restore();}for(const [list,color] of [[state.guards,'#9cc9d4'],[state.enemies,'#d57e65']]){ctx.fillStyle=color;for(const u of list){ctx.beginPath();ctx.arc(px(u.x),py(u.z),2,0,Math.PI*2);ctx.fill();}}ctx.strokeStyle='#e3debf';ctx.lineWidth=1;ctx.beginPath();ctx.arc(px(view.target.x),py(view.target.z),7,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#e3debf';ctx.fillRect(px(view.target.x)-1,py(view.target.z)-1,2,2);}
  map.addEventListener('pointerdown',e=>{const r=map.getBoundingClientRect();view.target.set((e.clientX-r.left)/r.width*140-70,0,(e.clientY-r.top)/r.height*140-70);});map.addEventListener('keydown',e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();view.home();}});
- function refresh(){cards();updateHUD();view.updateCamera(0,keys);view.sync(state,state.time);view.render();drawMap();}
+ function refresh(){cards();updateHUD();view.updateCamera(0,keys);view.sync(state,state.time);view.render();drawMap();const d=view.diagnostics();$('#world').dataset.riggedPeople=String(d.riggedPeople);$('#world').dataset.treeMeshes=String(d.instancedTreeMeshes);}
  onProgress('frame');refresh();$('#hud').hidden=false;$('#loading').hidden=true;let prev=performance.now();
  function frame(now){
   if(fatal)return;frameId=requestAnimationFrame(frame);

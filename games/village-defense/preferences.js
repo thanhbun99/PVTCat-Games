@@ -1,5 +1,5 @@
 // Render budgets are independent of game rules and save schema v2.
-export const RELEASE = '0.5.1';
+export const RELEASE = '0.5.2';
 export const SAVE_KEY = 'pvtcat.thanh-lang.save.v2';
 export const PREFS_KEY = 'pvtcat.thanh-lang.settings.v2';
 export const PROFILES = Object.freeze({

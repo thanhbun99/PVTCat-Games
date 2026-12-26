@@ -65,3 +65,7 @@ Workflow chỉ chạy trên nhánh đồ họa khi thay mã tạo asset. Xuất 
 ## 0.5.1 - architecture refinement and economy kit
 
 Continuous roof shell, overlapping ridge shingles, directional thatch fibers, distinct cottage profiles and front porch. Adds Blender lumberyard, quarry and wheat field matching the existing metric footprints. Nine GLBs, same 20 MiB total limit, lower texture resolution for minor economy props. Real Chromium/SwiftShader integration smoke test loads the game through an HTTP server and checks all nine GLBs, WebGL canvas and the first rendered settlement; uses the exact pinned Three.js 0.160.1 package without relying on CDN availability in CI. Review artifacts include the Blender render and a real browser screenshot. This is not a GPU benchmark or manual playthrough. No changes to saves, game rules, shared engine or main branch.
+
+## 0.5.2 — Living world
+
+Adds separate Blender living kit with three weighted human rigs and two instanced tree species. Runtime walk/idle poses driven by simulation clock, no authored animation clips or combat-specific motion yet. Meadow color, micro-relief, dirt tracks, grass excluded from roads/buildings, compact HUD and closer camera. Architecture GLBs are reused unchanged, with hashes verified before browser smoke. Max living kit 4 MiB, max architecture kit 20 MiB. Review artifacts include closeups, trees and a real Chromium screenshot. No changes to saves, game rules, shared engine or main branch.

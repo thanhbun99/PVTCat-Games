@@ -1,5 +1,5 @@
 {
-  "release": "0.5.1",
+  "release": "0.5.2",
   "engine": {
     "name": "Three.js",
     "version": "0.160.1",
@@ -30,6 +30,21 @@
         "farm-a"
       ],
       "fallback": "existing procedural models"
+    },
+    "living": {
+      "source": "art/build_living.py",
+      "manifest": "assets/living/manifest.json",
+      "maxKitBytes": 4194304,
+      "maxModelBytes": 1048576,
+      "models": [
+        "civil",
+        "guard",
+        "enemy",
+        "oak",
+        "pine"
+      ],
+      "animation": "weighted Blender armatures, runtime walk and idle joint poses",
+      "fallback": "procedural art"
     }
   },
   "audio": {
@@ -43,5 +58,5 @@
     "highDrawingBufferPixels": 3686400
   },
   "saveSchema": 2,
-  "note": "Blender architecture and economy kit. Browser review verifies actual WebGL with local pinned engine, but not hardware GPU performance. Save schema 2 retained."
+  "note": "Living kit separate from previously validated architecture. Terrain detail and grass are procedural; real browser review, not hardware GPU benchmark."
 }

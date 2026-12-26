@@ -1,0 +1,106 @@
+name: Thanh Lang - Living world review
+on:
+  push:
+    branches: ['art/blender-v01']
+    paths:
+      - 'games/village-defense/art/build_living.py'
+      - 'games/village-defense/living-art.js'
+      - '.github/workflows/thanh-lang-living.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: thanh-lang-art-review
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/art/blender-v01'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate source and reuse verified architecture
+        working-directory: games/village-defense
+        run: |
+          npm run check
+          npm test
+          python3 -m py_compile art/build_living.py
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          p=Path('assets/blender')
+          m=json.loads((p/'manifest.json').read_text())
+          assert len(m['models'])==9
+          for e in m['models']:
+              b=(p/e['file']).read_bytes()
+              assert len(b)==e['bytes'] and hashlib.sha256(b).hexdigest()==e['sha256']
+          assert sum(e['bytes'] for e in m['models'])<=20*1024*1024
+          print('Reused nine validated architecture GLBs')
+          PY
+      - name: Install Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender python3-numpy
+      - name: Build rigged people and instanced trees in Blender
+        run: |
+          rm -rf games/village-defense/assets/living
+          blender -b --factory-startup -t 2 --python-exit-code 1 \
+            --python games/village-defense/art/build_living.py -- \
+            --game games/village-defense --review /tmp/thanh-lang-living
+      - name: Validate real Chromium scene
+        timeout-minutes: 5
+        run: |
+          set -eu
+          npm install --prefix "$RUNNER_TEMP/thanh-lang-browser" --no-audit --no-fund --no-save playwright-core@1.51.1 three@0.160.1
+          export THANH_LANG_TEST_MODULES="$RUNNER_TEMP/thanh-lang-browser/node_modules"
+          export THANH_LANG_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$THANH_LANG_CHROME"
+          node games/village-defense/art/browser-smoke.mjs
+      - name: Preserve editable sources and generated kit
+        if: ${{ always() && hashFiles('games/village-defense/assets/living/manifest.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: thanh-lang-living-review
+          path: |
+            games/village-defense/assets/living/
+            /tmp/thanh-lang-living/
+          if-no-files-found: error
+          retention-days: 7
+  publish-review:
+    needs: build
+    if: github.ref == 'refs/heads/art/blender-v01'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thanh-lang-living-review
+          path: /tmp/living-review
+      - name: Publish to art branch only
+        env:
+          EXPECTED_HEAD: ${{ github.sha }}
+        run: |
+          set -eu
+          git fetch origin art/blender-v01
+          test "$(git rev-parse origin/art/blender-v01)" = "$EXPECTED_HEAD"
+          manifest="$(find /tmp/living-review -name manifest.json -print -quit)"
+          test -n "$manifest"
+          src="$(dirname "$manifest")"
+          dst="games/village-defense/assets/living"
+          mkdir -p "$dst"
+          for f in civil.glb guard.glb enemy.glb oak.glb pine.glb manifest.json people-review.jpg trees-review.jpg web-review.jpg web-review.json; do
+            test -s "$src/$f"
+            cp "$src/$f" "$dst/$f"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$dst"
+          if ! git diff --cached --quiet; then
+            git commit -m "Blender: generated living-world GLBs and verified browser review"
+            git push origin HEAD:refs/heads/art/blender-v01
+          fi

@@ -3,8 +3,7 @@ on:
   push:
     branches: ['art/blender-v01']
     paths:
-      - 'games/village-defense/art/**'
-      - '.github/workflows/thanh-lang-blender.yml'
+      - 'games/village-defense/art/build_kit.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,15 +37,6 @@ jobs:
           blender -b --factory-startup -t 2 --python-exit-code 1 \
             --python games/village-defense/art/build_kit.py -- \
             --game games/village-defense --review /tmp/thanh-lang-blender
-      - name: Validate GLB integration in real Chromium
-        timeout-minutes: 5
-        run: |
-          set -eu
-          npm install --prefix "$RUNNER_TEMP/thanh-lang-browser" --no-audit --no-fund --no-save playwright-core@1.51.1 three@0.160.1
-          export THANH_LANG_TEST_MODULES="$RUNNER_TEMP/thanh-lang-browser/node_modules"
-          export THANH_LANG_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
-          test -x "$THANH_LANG_CHROME"
-          node games/village-defense/art/browser-smoke.mjs
       - name: Upload web kit and editable Blender source for review
         # Preserve a validated kit even if optional preview rendering fails.
         if: ${{ always() && hashFiles('games/village-defense/assets/blender/manifest.json') != '' }}
@@ -84,7 +74,7 @@ jobs:
           src="$(dirname "$manifest")"
           dst="games/village-defense/assets/blender"
           mkdir -p "$dst"
-          for f in house-a.glb house-b.glb hall-a.glb barracks-a.glb tower-a.glb wall-a.glb lumber-a.glb quarry-a.glb farm-a.glb manifest.json review.jpg web-review.jpg web-review.json; do
+          for f in house-a.glb house-b.glb hall-a.glb barracks-a.glb tower-a.glb wall-a.glb lumber-a.glb quarry-a.glb farm-a.glb manifest.json review.jpg; do
             test -s "$src/$f"
             cp "$src/$f" "$dst/$f"
           done
